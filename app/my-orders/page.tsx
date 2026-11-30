@@ -60,7 +60,9 @@ export default function MyOrdersPage() {
     setError("");
 
     let history: Order[] = [];
+    const customerToken = localStorage.getItem("ergospace-customer-token");
 
+    if (!customerToken) {
     try {
       const savedOrders = localStorage.getItem("ergospace-orders");
 
@@ -88,12 +90,13 @@ export default function MyOrdersPage() {
       setError("We couldn't read your saved orders. Please refresh the page.");
     }
 
+    }
+
     // Keep the existing locally saved orders available while fetching.
     setOrders(history);
 
     // Fetch orders belonging to the logged-in customer.
     let customerOrders: Order[] = [];
-    const customerToken = localStorage.getItem("ergospace-customer-token");
 
     if (customerToken) {
       try {
@@ -239,6 +242,7 @@ export default function MyOrdersPage() {
 
     setOrders(updatedOrders);
 
+    if (!customerToken) {
     try {
       localStorage.setItem("ergospace-orders", JSON.stringify(updatedOrders));
 
@@ -248,6 +252,8 @@ export default function MyOrdersPage() {
       }
     } catch (err) {
       console.error("Unable to save refreshed order history:", err);
+    }
+
     }
 
     setLoading(false);
