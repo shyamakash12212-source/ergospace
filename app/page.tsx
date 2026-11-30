@@ -319,7 +319,7 @@ export default function Home() {
             {categories.map((category) => (
               <a
                 key={category.name}
-                href="/products"
+                href={`/products?category=${encodeURIComponent(category.name)}`}
                 className="group rounded-2xl border border-gray-100 bg-white p-4 text-center shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:p-6"
               >
                 <div className="text-3xl transition group-hover:scale-110 sm:text-4xl">

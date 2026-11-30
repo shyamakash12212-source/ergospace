@@ -19,6 +19,17 @@ export default function ProductsPage() {
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
 
+  // Read category selected from Home page URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const homeCategory = params.get("category");
+
+    if (homeCategory) {
+      setCategory(homeCategory);
+    }
+  }, []);
+
+  // Fetch products
   useEffect(() => {
     fetch("https://ergospace-backend.onrender.com/api/products")
       .then((res) => res.json())
@@ -29,23 +40,55 @@ export default function ProductsPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // User-friendly categories
   const categories = [
     "All",
-    ...Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
+    "Laptop Stands",
+    "Ergonomic Chairs",
+    "Desk Accessories",
+    "Mouse & Wrist Support",
   ];
 
+  // Match UI categories with actual backend product categories
   const filteredProducts = products.filter((product) => {
-    const matchesSearch =
-      product.name.toLowerCase().includes(search.toLowerCase()) ||
-      product.category.toLowerCase().includes(search.toLowerCase()) ||
-      product.description.toLowerCase().includes(search.toLowerCase());
+  const searchTerm = search.toLowerCase().trim();
 
-    const matchesCategory =
-      category === "All" || product.category === category;
+  const matchesSearch =
+    product.name.toLowerCase().includes(searchTerm) ||
+    product.category.toLowerCase().includes(searchTerm) ||
+    product.description.toLowerCase().includes(searchTerm);
 
-    return matchesSearch && matchesCategory;
-  });
+  const productName = product.name.toLowerCase();
+  const productCategory = product.category.toLowerCase();
 
+  let matchesCategory = true;
+
+  switch (category) {
+    case "Laptop Stands":
+      matchesCategory = productCategory === "laptop accessories";
+      break;
+
+    case "Ergonomic Chairs":
+      matchesCategory = productCategory === "furniture";
+      break;
+
+    case "Desk Accessories":
+      matchesCategory =
+        productCategory === "desk accessories" &&
+        !productName.includes("wrist");
+      break;
+
+    case "Mouse & Wrist Support":
+      matchesCategory = productName.includes("wrist");
+      break;
+
+    case "All":
+    default:
+      matchesCategory = true;
+  }
+
+  return matchesSearch && matchesCategory;
+});
   return (
     <main className="min-h-screen bg-[#f8f9f7] text-[#173b3a]">
       <header className="sticky top-0 z-50 bg-white border-b border-gray-100">
