@@ -82,100 +82,15 @@ app.get("/api/products", async (req, res) => {
   }
 });
  // Create website order (guest checkout)
-app.post("/api/orders", async (req, res) => {
-  try {
-    const { customer, items } = req.body;
-
-    // Validate customer details
-    if (
-      !customer ||
-      !customer.name?.trim() ||
-      !customer.phone?.trim() ||
-      !customer.address?.trim()
-    ) {
-      return res.status(400).json({
-        message: "Please provide valid customer and delivery details.",
-      });
-    }
-
-    // Validate cart
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        message: "Your cart is empty.",
-      });
-    }
-
-    const orderItems = [];
-    let totalAmount = 0;
-
-    // Verify products and calculate total using database prices
-    for (const item of items) {
-      const productId = item.productId || item._id;
-
-      if (
-        !mongoose.Types.ObjectId.isValid(productId) ||
-        !Number.isInteger(item.quantity) ||
-        item.quantity < 1 ||
-        item.quantity > 100
-      ) {
-        return res.status(400).json({
-          message: "Invalid product or quantity.",
-        });
-      }
-
-      const product = await Product.findById(productId);
-
-      if (!product) {
-        return res.status(404).json({
-          message: "One of the selected products was not found.",
-        });
-      }
-
-      orderItems.push({
-        product: product._id,
-        name: product.name,
-        price: product.price,
-        quantity: item.quantity,
-      });
-
-      totalAmount += product.price * item.quantity;
-    }
-
-       // Generate secure guest order tracking token
-    const trackingToken = crypto.randomBytes(32).toString("hex");
-
-    const trackingTokenHash = crypto
-      .createHash("sha256")
-      .update(trackingToken)
-      .digest("hex");
-
-    // Save order to MongoDB
-    const order = await Order.create({
-      customerId: null,
-      trackingTokenHash,
-      customer: {
-        name: customer.name.trim(),
-        phone: customer.phone.trim(),
-        address: customer.address.trim(),
-      },
-      items: orderItems,
-      totalAmount,
-    });
-
-    return res.status(201).json({
-      message: "Order placed successfully.",
-      order,
-      trackingToken,
-    });
-  } catch (error) {
-    console.error("Website order error:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to place your order.",
-    });
-  }
+// Guest checkout disabled: website orders require customer authentication.
+app.post("/api/orders", (req, res) => {
+  return res.status(401).json({
+    message: "Please login to place an order.",
+  });
 });
+
 // Get guest order status using tracking token
+
 app.get("/api/orders/:id/status", async (req, res) => {
   try {
     const { id } = req.params;

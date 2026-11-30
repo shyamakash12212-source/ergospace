@@ -57,7 +57,17 @@ export default function LoginPage() {
         JSON.stringify(data.customer)
       );
 
-      router.push("/");
+      const requestedReturn = new URLSearchParams(window.location.search).get(
+        "returnTo"
+      );
+      const returnTo =
+        requestedReturn &&
+        requestedReturn.startsWith("/") &&
+        !requestedReturn.startsWith("//")
+          ? requestedReturn
+          : "/";
+
+      router.push(returnTo);
     } catch (err) {
       setError(
         err instanceof Error
@@ -182,15 +192,6 @@ export default function LoginPage() {
             Sign Up
           </Link>
         </p>
-
-        <div className="mt-4 text-center">
-          <Link
-            href="/checkout"
-            className="text-sm font-medium text-gray-500 transition hover:text-[#2E7770]"
-          >
-            Continue as Guest
-          </Link>
-        </div>
 
         <p className="mt-7 text-center text-xs leading-relaxed text-gray-400">
           Work Better. Live Smarter.

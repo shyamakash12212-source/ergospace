@@ -28,6 +28,13 @@ export default function CheckoutPage() {
   });
 
   useEffect(() => {
+    const customerToken = localStorage.getItem("ergospace-customer-token");
+
+    if (!customerToken) {
+      window.location.href = "/login?returnTo=%2Fcheckout";
+      return;
+    }
+
     try {
       const savedCart = localStorage.getItem("ergospace-cart");
       if (savedCart) {
@@ -59,6 +66,13 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const customerToken = localStorage.getItem("ergospace-customer-token");
+
+    if (!customerToken) {
+      window.location.href = "/login?returnTo=%2Fcheckout";
+      return;
+    }
+
     if (cart.length === 0) {
       alert("Your cart is empty!");
       return;
@@ -76,15 +90,8 @@ export default function CheckoutPage() {
         .filter(Boolean)
         .join(", ");
 
-      const customerToken = localStorage.getItem(
-        "ergospace-customer-token"
-      );
-
-      const isLoggedIn = Boolean(customerToken);
-
-      const endpoint = isLoggedIn
-        ? "https://ergospace-backend.onrender.com/api/customer/orders"
-        : "https://ergospace-backend.onrender.com/api/orders";
+      const endpoint =
+        "https://ergospace-backend.onrender.com/api/customer/orders";
 
       const headers: HeadersInit = {
         "Content-Type": "application/json",
@@ -94,25 +101,13 @@ export default function CheckoutPage() {
         headers.Authorization = `Bearer ${customerToken}`;
       }
 
-      const requestBody = isLoggedIn
-        ? {
-            address: fullAddress,
-            items: cart.map((item) => ({
-              productId: item._id,
-              quantity: item.quantity,
-            })),
-          }
-        : {
-            customer: {
-              name: customer.name,
-              phone: customer.phone,
-              address: fullAddress,
-            },
-            items: cart.map((item) => ({
-              productId: item._id,
-              quantity: item.quantity,
-            })),
-          };
+      const requestBody = {
+        address: fullAddress,
+        items: cart.map((item) => ({
+          productId: item._id,
+          quantity: item.quantity,
+        })),
+      };
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -139,27 +134,10 @@ export default function CheckoutPage() {
         trackingToken: data.trackingToken,
       };
 
-      if (isLoggedIn) {
-        localStorage.setItem(
-          "ergospace-customer-last-order",
-          JSON.stringify(order)
-        );
-      } else {
-        localStorage.setItem(
-          "ergospace-last-order",
-          JSON.stringify(order)
-        );
-
-        const savedOrders = localStorage.getItem("ergospace-orders");
-        const previousOrders = savedOrders
-          ? JSON.parse(savedOrders)
-          : [];
-
-        localStorage.setItem(
-          "ergospace-orders",
-          JSON.stringify([order, ...previousOrders])
-        );
-      }
+      localStorage.setItem(
+        "ergospace-customer-last-order",
+        JSON.stringify(order)
+      );
 
       localStorage.removeItem("ergospace-cart");
       setCart([]);
