@@ -42,6 +42,10 @@ items: [
       type: String,
       required: true,
     },
+    image: {
+      type: String,
+      default: "",
+    },
     price: {
       type: Number,
       required: true,

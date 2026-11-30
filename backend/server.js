@@ -186,6 +186,7 @@ app.post("/api/customer/orders", verifyCustomer, async (req, res) => {
       orderItems.push({
         product: product._id,
         name: product.name,
+        image: product.image || "",
         price: product.price,
         quantity: item.quantity,
       });
@@ -226,9 +227,40 @@ app.get("/api/customer/orders", verifyCustomer, async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    // Collect product IDs from previous orders
+    const productIds = orders.flatMap((order) =>
+      order.items.map((item) => item.product?.toString()).filter(Boolean)
+    );
+
+    // Remove duplicate IDs
+    const uniqueProductIds = [...new Set(productIds)];
+
+    // Fetch product images from the products collection
+    const products = uniqueProductIds.length
+      ? await Product.find({ _id: { $in: uniqueProductIds } })
+          .select("_id image")
+          .lean()
+      : [];
+
+    const imageMap = new Map(
+      products.map((product) => [
+        product._id.toString(),
+        product.image || "",
+      ])
+    );
+
+    // Attach image URLs to order items
+    const ordersWithImages = orders.map((order) => ({
+      ...order,
+      items: order.items.map((item) => ({
+        ...item,
+        image: item.image || imageMap.get(item.product?.toString()) || "",
+      })),
+    }));
+
     return res.status(200).json({
-      count: orders.length,
-      orders,
+      count: ordersWithImages.length,
+      orders: ordersWithImages,
     });
   } catch (error) {
     console.error("Customer order history error:", error.message);
