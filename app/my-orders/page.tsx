@@ -75,7 +75,10 @@ export default function MyOrdersPage() {
         const parsedOrder: Order = JSON.parse(latestOrder);
 
         const exists = history.some(
-          (order) => order.orderDate === parsedOrder.orderDate
+          (order) =>
+            (order.backendOrderId &&
+              order.backendOrderId === parsedOrder.backendOrderId) ||
+            order.orderDate === parsedOrder.orderDate
         );
 
         if (!exists) history = [parsedOrder, ...history];
@@ -85,10 +88,121 @@ export default function MyOrdersPage() {
       setError("We couldn't read your saved orders. Please refresh the page.");
     }
 
+    // Keep the existing locally saved orders available while fetching.
     setOrders(history);
 
+    // Fetch orders belonging to the logged-in customer.
+    let customerOrders: Order[] = [];
+    const customerToken = localStorage.getItem("ergospace-customer-token");
+
+    if (customerToken) {
+      try {
+        const response = await fetch(`${API_BASE}/api/customer/orders`, {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+
+          if (Array.isArray(data.orders)) {
+            customerOrders = data.orders.map((backendOrder: any) => {
+              const backendItems = Array.isArray(backendOrder.items)
+                ? backendOrder.items
+                : [];
+
+              const mappedItems: CartItem[] = backendItems.map(
+                (item: any, itemIndex: number) => ({
+                  _id: String(
+                    item.product || item._id || `${backendOrder._id}-${itemIndex}`
+                  ),
+                  name: item.name || "Product",
+                  price: Number(item.price) || 0,
+                  image: item.image || "",
+                  quantity: Number(item.quantity) || 1,
+                })
+              );
+
+              const subtotal = mappedItems.reduce(
+                (sum, item) => sum + item.price * item.quantity,
+                0
+              );
+
+              return {
+                backendOrderId: String(backendOrder._id),
+                customer: {
+                  name: backendOrder.customer?.name || "",
+                  email: "",
+                  phone: backendOrder.customer?.phone || "",
+                  address: backendOrder.customer?.address || "",
+                  city: "",
+                  state: "",
+                  pincode: "",
+                },
+                items: mappedItems,
+                subtotal,
+                shipping: 0,
+                total: Number(
+                  backendOrder.totalAmount ?? backendOrder.total ?? subtotal
+                ),
+                orderDate:
+                  backendOrder.createdAt ||
+                  backendOrder.updatedAt ||
+                  new Date().toISOString(),
+                createdAt: backendOrder.createdAt,
+                status: backendOrder.status || "Pending",
+              } as Order;
+            });
+          }
+        } else if (response.status === 401) {
+          console.warn("Customer session expired. Showing saved orders.");
+        }
+      } catch (err) {
+        console.error("Unable to fetch customer orders:", err);
+      }
+    }
+
+    // Merge orders by backend ID. Backend data/status always takes priority.
+    const uniqueOrders = new Map<string, Order>();
+
+    history.forEach((order, index) => {
+      const key = order.backendOrderId
+        ? `backend-${order.backendOrderId}`
+        : `local-${order.orderDate}-${index}`;
+
+      if (!uniqueOrders.has(key)) {
+        uniqueOrders.set(key, order);
+      }
+    });
+
+    customerOrders.forEach((backendOrder) => {
+      const key = `backend-${backendOrder.backendOrderId}`;
+      const existing = uniqueOrders.get(key);
+
+      if (existing) {
+        uniqueOrders.set(key, {
+          ...existing,
+          ...backendOrder,
+          // Preserve guest tracking token if the local copy has one.
+          trackingToken: existing.trackingToken,
+          // Backend status is authoritative.
+          status: backendOrder.status,
+        });
+      } else {
+        uniqueOrders.set(key, backendOrder);
+      }
+    });
+
+    const mergedOrders = Array.from(uniqueOrders.values()).sort(
+      (a, b) =>
+        new Date(b.createdAt || b.orderDate).getTime() -
+        new Date(a.createdAt || a.orderDate).getTime()
+    );
+
+    // Refresh guest checkout tracking using its tracking token.
     const updatedOrders = await Promise.all(
-      history.map(async (order) => {
+      mergedOrders.map(async (order) => {
         if (!order.backendOrderId || !order.trackingToken) return order;
 
         const controller = new AbortController();
@@ -115,7 +229,7 @@ export default function MyOrdersPage() {
             createdAt: data.createdAt || order.createdAt,
           };
         } catch (err) {
-          console.error("Unable to refresh order status:", err);
+          console.error("Unable to refresh guest order status:", err);
           return order;
         } finally {
           clearTimeout(timeout);
@@ -455,8 +569,16 @@ export default function MyOrdersPage() {
                         {order.customer?.name}
                       </p>
                       <p className="mt-1 break-words text-sm leading-6 text-gray-600">
-                        {order.customer?.address}, {order.customer?.city},{" "}
-                        {order.customer?.state} - {order.customer?.pincode}
+                        {[
+                          order.customer?.address,
+                          order.customer?.city,
+                          order.customer?.state,
+                          order.customer?.pincode
+                            ? `- ${order.customer.pincode}`
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
                       </p>
                     </div>
 
