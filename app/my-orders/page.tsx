@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 type CartItem = {
@@ -34,398 +35,467 @@ type Order = {
   createdAt?: string;
 };
 
+const API_BASE = "https://ergospace-backend.onrender.com";
+
+const stages = ["Order Received", "Packed", "Shipped", "Delivered"];
+
+const progressMap: Record<string, number> = {
+  Pending: 1,
+  Confirmed: 1,
+  Packed: 2,
+  Shipped: 3,
+  Delivered: 4,
+};
+
 export default function MyOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    const loadOrders = async () => {
-      let history: Order[] = [];
+  const loadOrders = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
 
-      try {
-        const savedOrders = localStorage.getItem("ergospace-orders");
+    setError("");
 
-        if (savedOrders) {
-          const parsed = JSON.parse(savedOrders);
-          if (Array.isArray(parsed)) history = parsed;
-        }
+    let history: Order[] = [];
 
-        // Include latest order if it is not already in history
-        const latestOrder = localStorage.getItem("ergospace-last-order");
+    try {
+      const savedOrders = localStorage.getItem("ergospace-orders");
 
-        if (latestOrder) {
-          const parsedOrder: Order = JSON.parse(latestOrder);
-
-          const exists = history.some(
-            (order) => order.orderDate === parsedOrder.orderDate
-          );
-
-          if (!exists) {
-            history = [parsedOrder, ...history];
-          }
-        }
-      } catch (error) {
-        console.error("Unable to load saved orders:", error);
+      if (savedOrders) {
+        const parsed = JSON.parse(savedOrders);
+        if (Array.isArray(parsed)) history = parsed;
       }
 
-      setOrders(history);
+      const latestOrder = localStorage.getItem("ergospace-last-order");
 
-      // Fetch current status for guest orders from the backend
-      const updatedOrders = await Promise.all(
-        history.map(async (order) => {
-          if (!order.backendOrderId || !order.trackingToken) {
-            return order;
-          }
+      if (latestOrder) {
+        const parsedOrder: Order = JSON.parse(latestOrder);
 
-          try {
-            const response = await fetch(
-              `https://ergospace-backend.onrender.com/api/orders/${order.backendOrderId}/status`,
-              {
-                headers: {
-                  "X-Order-Tracking-Token": order.trackingToken,
-                },
-              }
-            );
+        const exists = history.some(
+          (order) => order.orderDate === parsedOrder.orderDate
+        );
 
-            if (!response.ok) return order;
+        if (!exists) history = [parsedOrder, ...history];
+      }
+    } catch (err) {
+      console.error("Unable to read order history:", err);
+      setError("We couldn't read your saved orders. Please refresh the page.");
+    }
 
-            const data = await response.json();
+    setOrders(history);
 
-            return {
-              ...order,
-              status: data.status,
-              createdAt: data.createdAt,
-            };
-          } catch (error) {
-            console.error("Unable to refresh order status:", error);
-            return order;
-          }
-        })
-      );
+    const updatedOrders = await Promise.all(
+      history.map(async (order) => {
+        if (!order.backendOrderId || !order.trackingToken) return order;
 
-      setOrders(updatedOrders);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+
+        try {
+          const response = await fetch(
+            `${API_BASE}/api/orders/${order.backendOrderId}/status`,
+            {
+              headers: {
+                "X-Order-Tracking-Token": order.trackingToken,
+              },
+              signal: controller.signal,
+            }
+          );
+
+          if (!response.ok) return order;
+
+          const data = await response.json();
+
+          return {
+            ...order,
+            status: data.status || order.status,
+            createdAt: data.createdAt || order.createdAt,
+          };
+        } catch (err) {
+          console.error("Unable to refresh order status:", err);
+          return order;
+        } finally {
+          clearTimeout(timeout);
+        }
+      })
+    );
+
+    setOrders(updatedOrders);
+
+    try {
       localStorage.setItem("ergospace-orders", JSON.stringify(updatedOrders));
-    };
 
-    loadOrders();
+      const latest = updatedOrders[0];
+      if (latest) {
+        localStorage.setItem("ergospace-last-order", JSON.stringify(latest));
+      }
+    } catch (err) {
+      console.error("Unable to save refreshed order history:", err);
+    }
+
+    setLoading(false);
+    setRefreshing(false);
   }, []);
 
-  return (
-    <main className="min-h-screen bg-[#f5f7f6]">
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
 
+  const formatPrice = (price: number) =>
+    `₹${(Number(price) || 0).toLocaleString("en-IN")}`;
+
+  const formatDate = (date: string) => {
+    const parsed = new Date(date);
+    if (Number.isNaN(parsed.getTime())) return "Date unavailable";
+    return parsed.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const getOrderId = (order: Order) => {
+    if (order.backendOrderId) {
+      return `ES-${order.backendOrderId.slice(-8).toUpperCase()}`;
+    }
+
+    const date = new Date(order.orderDate).getTime();
+    return `ES-${Number.isNaN(date) ? "ORDER" : date.toString().slice(-8)}`;
+  };
+
+  const getStatusStyle = (status?: string) => {
+    switch (status) {
+      case "Delivered":
+        return "bg-green-100 text-green-700";
+      case "Shipped":
+        return "bg-blue-100 text-blue-700";
+      case "Packed":
+        return "bg-purple-100 text-purple-700";
+      case "Confirmed":
+        return "bg-teal-100 text-teal-700";
+      case "Cancelled":
+        return "bg-red-100 text-red-700";
+      default:
+        return "bg-amber-100 text-amber-700";
+    }
+  };
+
+  const getStatusMessage = (status?: string) => {
+    switch (status) {
+      case "Delivered":
+        return "Your order has been delivered.";
+      case "Shipped":
+        return "Your order is on its way.";
+      case "Packed":
+        return "Your order has been packed and is getting ready for shipment.";
+      case "Confirmed":
+        return "Your order has been confirmed.";
+      case "Cancelled":
+        return "This order has been cancelled.";
+      default:
+        return "We have received your order.";
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-[#F5FAF9] text-[#123C3A]">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-6 py-5">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
-          <Link href="/" className="text-2xl font-bold text-[#174c49]">
+      <header className="sticky top-0 z-40 border-b border-[#E7EDE9] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <Link href="/" className="text-xl font-bold tracking-tight sm:text-2xl">
             ErgoSpace
           </Link>
 
-          <Link
-            href="/products"
-            className="text-[#174c49] font-medium hover:underline"
-          >
-            Continue Shopping
-          </Link>
+          <nav className="flex items-center gap-3 text-sm font-medium sm:gap-6">
+            <Link href="/" className="hidden hover:text-[#2E7770] sm:inline">
+              Home
+            </Link>
+            <Link href="/products" className="hover:text-[#2E7770]">
+              Products
+            </Link>
+            <Link href="/cart" className="hover:text-[#2E7770]">
+              Cart
+            </Link>
+          </nav>
         </div>
       </header>
 
-      {/* Main Content */}
-      <section className="max-w-6xl mx-auto px-5 py-12">
+      <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+        {/* Page heading */}
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
+          <div>
+            <p className="mb-2 text-sm font-medium text-[#648581]">
+              Your Account
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              My Orders
+            </h1>
+            <p className="mt-2 text-sm text-gray-500 sm:text-base">
+              View your purchases and track order progress.
+            </p>
+          </div>
 
-        <div className="mb-10">
-          <p className="text-[#648581] font-medium mb-2">
-            Your Account
-          </p>
-
-          <h1 className="text-4xl font-bold text-[#174c49]">
-            My Orders
-          </h1>
-
-          <p className="text-gray-500 mt-3">
-            Track and view your ErgoSpace purchases.
-          </p>
+          <button
+            onClick={() => loadOrders(true)}
+            disabled={refreshing || loading}
+            className="rounded-xl border border-[#D5E4DE] bg-white px-4 py-2.5 text-sm font-semibold text-[#2E7770] transition hover:bg-[#E7EDE9] disabled:opacity-60"
+          >
+            {refreshing ? "Refreshing..." : "↻ Refresh Orders"}
+          </button>
         </div>
 
-        {orders.length === 0 ? (
-          /* Empty Orders */
-          <div className="bg-white rounded-2xl p-10 text-center shadow-sm">
-            <div className="text-6xl mb-5">📦</div>
-
-            <h2 className="text-2xl font-bold text-[#174c49] mb-3">
-              No Orders Yet
-            </h2>
-
-            <p className="text-gray-500 mb-7">
-              Your orders will appear here once you make a purchase.
+        {/* Loading state */}
+        {loading && (
+          <div className="rounded-2xl border border-[#E7EDE9] bg-white p-12 text-center shadow-sm">
+            <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-[#E7EDE9] border-t-[#2E7770]" />
+            <p className="font-medium">Loading your orders...</p>
+            <p className="mt-1 text-sm text-gray-500">
+              Please wait while we retrieve your order history.
             </p>
+          </div>
+        )}
 
+        {/* Error message */}
+        {!loading && error && (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            {error}
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!loading && orders.length === 0 && (
+          <div className="rounded-2xl border border-[#E7EDE9] bg-white px-5 py-12 text-center shadow-sm sm:px-10">
+            <div className="mb-4 text-5xl">📦</div>
+            <h2 className="text-2xl font-bold">No Orders Yet</h2>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-500">
+              Your purchases will appear here once you place an order.
+            </p>
             <Link
               href="/products"
-              className="inline-block bg-[#174c49] text-white px-7 py-3 rounded-xl font-semibold hover:bg-[#103b39]"
+              className="mt-6 inline-flex rounded-xl bg-[#123C3A] px-6 py-3 font-semibold text-white transition hover:bg-[#2E7770]"
             >
               Explore Products
             </Link>
           </div>
-        ) : (
-          /* Orders List */
-          <div className="space-y-6">
+        )}
 
+        {/* Orders */}
+        {!loading && orders.length > 0 && (
+          <div className="space-y-5 sm:space-y-7">
             {orders.map((order, index) => {
-              const orderId = `ES-${new Date(order.orderDate)
-                .getTime()
-                .toString()
-                .slice(-8)}`;
+              const orderId = getOrderId(order);
+              const currentStatus = order.status || "Pending";
+              const completed = progressMap[currentStatus] || 1;
 
               return (
-                <div
+                <article
                   key={`${order.orderDate}-${index}`}
-                  className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+                  className="overflow-hidden rounded-2xl border border-[#E7EDE9] bg-white shadow-sm"
                 >
+                  {/* Order information header */}
+                  <div className="bg-[#EAF4F1] p-4 sm:p-6">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 sm:text-sm">
+                          Order Reference
+                        </p>
+                        <p className="mt-1 break-all font-bold text-[#123C3A]">
+                          {orderId}
+                        </p>
+                      </div>
 
-                  {/* Order Header */}
-                  <div className="bg-[#f0f7f5] px-6 py-5 flex flex-wrap justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 sm:text-sm">
+                          Order Date
+                        </p>
+                        <p className="mt-1 font-semibold text-gray-800">
+                          {formatDate(order.orderDate)}
+                        </p>
+                      </div>
 
-                    <div>
-                      <p className="text-sm text-gray-500">
-                        Order Reference
-                      </p>
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 sm:text-sm">
+                          Order Status
+                        </p>
+                        <span
+                          className={`mt-1 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(
+                            currentStatus
+                          )}`}
+                        >
+                          {currentStatus}
+                        </span>
+                      </div>
 
-                      <p className="font-bold text-[#174c49] mt-1">
-                        {orderId}
-                      </p>
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 sm:text-sm">
+                          Total Amount
+                        </p>
+                        <p className="mt-1 text-lg font-bold text-[#123C3A]">
+                          {formatPrice(order.total)}
+                        </p>
+                      </div>
                     </div>
-
-                    <div>
-                      <p className="text-sm text-gray-500">
-                        Order Date
-                      </p>
-
-                      <p className="font-medium text-gray-800 mt-1">
-                        {new Date(order.orderDate).toLocaleDateString("en-IN")}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-sm text-gray-500">
-                        Order Status
-                      </p>
-
-                      <span className="inline-block mt-1 bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-semibold">
-                        {order.status || "Order Placed"}
-                      </span>
-                    </div>
-
-                    <div>
-                      <p className="text-sm text-gray-500">
-                        Total Amount
-                      </p>
-
-                      <p className="text-lg font-bold text-[#174c49] mt-1">
-                        ₹{order.total.toLocaleString("en-IN")}
-                      </p>
-                    </div>
-
                   </div>
 
-                  {/* Order Tracking Timeline */}
-                  <div className="px-6 pt-6 pb-2">
-                    {order.status === "Cancelled" ? (
+                  {/* Tracking */}
+                  <div className="p-4 sm:p-6">
+                    {currentStatus === "Cancelled" ? (
                       <div className="rounded-xl border border-red-200 bg-red-50 p-4">
                         <p className="font-semibold text-red-700">
                           Order Cancelled
                         </p>
-                        <p className="text-sm text-red-600 mt-1">
-                          This order has been cancelled.
+                        <p className="mt-1 text-sm text-red-600">
+                          {getStatusMessage(currentStatus)}
                         </p>
                       </div>
                     ) : (
-                      (() => {
-                        const stages = [
-                          "Order Received",
-                          "Packed",
-                          "Shipped",
-                          "Delivered",
-                        ];
+                      <div className="rounded-xl border border-[#E7EDE9] bg-[#F8FBFA] p-4 sm:p-5">
+                        <h3 className="mb-5 font-semibold">
+                          Order Tracking
+                        </h3>
 
-                        const progressMap: Record<string, number> = {
-                          Pending: 1,
-                          Confirmed: 1,
-                          Packed: 2,
-                          Shipped: 3,
-                          Delivered: 4,
-                        };
+                        <div className="grid grid-cols-4 gap-1 sm:gap-3">
+                          {stages.map((stage, stageIndex) => {
+                            const isCompleted = stageIndex < completed;
 
-                        const completed = progressMap[order.status || "Pending"] || 1;
+                            return (
+                              <div
+                                key={stage}
+                                className="flex min-w-0 flex-col items-center text-center"
+                              >
+                                <div
+                                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold sm:h-10 sm:w-10 sm:text-sm ${
+                                    isCompleted
+                                      ? "bg-[#2E7770] text-white"
+                                      : "bg-gray-200 text-gray-500"
+                                  }`}
+                                >
+                                  {isCompleted ? "✓" : stageIndex + 1}
+                                </div>
 
-                        return (
-                          <div className="rounded-xl border border-[#e7ede9] bg-[#f8fbfa] p-5">
-                            <h3 className="font-semibold text-[#174c49] mb-5">
-                              Order Tracking
-                            </h3>
+                                <p
+                                  className={`mt-2 text-[10px] font-medium leading-tight sm:text-xs ${
+                                    isCompleted
+                                      ? "text-[#123C3A]"
+                                      : "text-gray-400"
+                                  }`}
+                                >
+                                  {stage}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
 
-                            <div className="grid grid-cols-4 gap-2">
-                              {stages.map((stage, stageIndex) => {
-                                const isCompleted = stageIndex < completed;
-
-                                return (
-                                  <div
-                                    key={stage}
-                                    className="flex flex-col items-center text-center"
-                                  >
-                                    <div
-                                      className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold ${
-                                        isCompleted
-                                          ? "bg-[#2e7770] text-white"
-                                          : "bg-gray-200 text-gray-500"
-                                      }`}
-                                    >
-                                      {isCompleted ? "✓" : stageIndex + 1}
-                                    </div>
-
-                                    <p
-                                      className={`text-xs sm:text-sm mt-2 font-medium ${
-                                        isCompleted
-                                          ? "text-[#174c49]"
-                                          : "text-gray-400"
-                                      }`}
-                                    >
-                                      {stage}
-                                    </p>
-                                  </div>
-                                );
-                              })}
-                            </div>
-
-                            <p className="text-sm text-[#648581] text-center mt-5">
-                              {order.status === "Delivered"
-                                ? "Your order has been delivered."
-                                : order.status === "Shipped"
-                                ? "Your order is on its way."
-                                : order.status === "Packed"
-                                ? "Your order has been packed and is getting ready for shipment."
-                                : order.status === "Confirmed"
-                                ? "Your order has been confirmed."
-                                : "We have received your order."}
-                            </p>
-                          </div>
-                        );
-                      })()
+                        <p className="mt-5 text-center text-xs leading-5 text-[#648581] sm:text-sm">
+                          {getStatusMessage(currentStatus)}
+                        </p>
+                      </div>
                     )}
                   </div>
 
-                  {/* Ordered Products */}
-                  <div className="p-6">
-
-                    <h2 className="text-lg font-semibold text-gray-800 mb-5">
+                  {/* Ordered products */}
+                  <div className="px-4 pb-5 sm:px-6 sm:pb-6">
+                    <h2 className="mb-4 text-lg font-semibold text-gray-800">
                       Ordered Products
                     </h2>
 
-                    <div className="space-y-5">
-
-                      {order.items.map((item) => (
+                    <div className="space-y-4">
+                      {order.items.map((item, itemIndex) => (
                         <div
-                          key={item._id}
-                          className="flex items-center gap-4 border-b border-gray-100 pb-5"
+                          key={`${item._id}-${itemIndex}`}
+                          className="flex items-start gap-3 border-b border-gray-100 pb-4 sm:items-center sm:gap-4"
                         >
+                          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#F5FAF9] p-2 sm:h-24 sm:w-24">
+                            {item.image ? (
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                loading="lazy"
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-3xl">🪑</span>
+                            )}
+                          </div>
 
-                          {/* Product Image */}
-                          {item.image ? (
-                            <img
-                              src={item.image}
-                              alt={item.name}
-                              className="w-20 h-20 object-cover rounded-xl bg-gray-100"
-                            />
-                          ) : (
-                            <div className="w-20 h-20 rounded-xl bg-gray-100 flex items-center justify-center text-3xl">
-                              🪑
-                            </div>
-                          )}
-
-                          {/* Product Info */}
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-gray-800">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="break-words font-semibold text-gray-800">
                               {item.name}
                             </h3>
-
-                            <p className="text-gray-500 text-sm mt-1">
+                            <p className="mt-1 text-sm text-gray-500">
                               Quantity: {item.quantity}
                             </p>
-
-                            <p className="text-[#174c49] font-medium mt-2">
-                              ₹{item.price.toLocaleString("en-IN")} each
+                            <p className="mt-1 text-sm font-medium text-[#2E7770]">
+                              {formatPrice(item.price)} each
                             </p>
                           </div>
 
-                          {/* Item Total */}
-                          <div className="font-bold text-gray-800">
-                            ₹{(item.price * item.quantity).toLocaleString("en-IN")}
+                          <div className="shrink-0 text-right">
+                            <p className="text-xs text-gray-500 sm:text-sm">
+                              Item Total
+                            </p>
+                            <p className="mt-1 text-sm font-bold text-gray-800 sm:text-base">
+                              {formatPrice(item.price * item.quantity)}
+                            </p>
                           </div>
-
                         </div>
                       ))}
-
                     </div>
 
-                    {/* Delivery Address */}
-                    <div className="mt-6 bg-gray-50 rounded-xl p-5">
-
-                      <h3 className="font-semibold text-[#174c49] mb-2">
-                        Delivery Address
+                    {/* Delivery address */}
+                    <div className="mt-5 rounded-xl bg-[#F5FAF9] p-4 sm:p-5">
+                      <h3 className="mb-2 font-semibold text-[#123C3A]">
+                        📍 Delivery Address
                       </h3>
-
-                      <p className="text-gray-600 text-sm">
-                        {order.customer.name}
+                      <p className="text-sm font-medium text-gray-700">
+                        {order.customer?.name}
                       </p>
-
-                      <p className="text-gray-600 text-sm">
-                        {order.customer.address}, {order.customer.city},
-                        {" "}{order.customer.state} - {order.customer.pincode}
+                      <p className="mt-1 break-words text-sm leading-6 text-gray-600">
+                        {order.customer?.address}, {order.customer?.city},{" "}
+                        {order.customer?.state} - {order.customer?.pincode}
                       </p>
-
                     </div>
 
-                    {/* Price Summary */}
-                    <div className="mt-6 max-w-sm ml-auto space-y-3">
-
-                      <div className="flex justify-between text-gray-600">
+                    {/* Price summary */}
+                    <div className="mt-5 ml-auto w-full space-y-3 rounded-xl border border-[#E7EDE9] p-4 sm:max-w-sm">
+                      <div className="flex justify-between gap-4 text-sm text-gray-600">
                         <span>Subtotal</span>
-                        <span>
-                          ₹{order.subtotal.toLocaleString("en-IN")}
-                        </span>
+                        <span>{formatPrice(order.subtotal)}</span>
                       </div>
 
-                      <div className="flex justify-between text-gray-600">
+                      <div className="flex justify-between gap-4 text-sm text-gray-600">
                         <span>Shipping</span>
                         <span>
                           {order.shipping === 0
                             ? "FREE"
-                            : `₹${order.shipping.toLocaleString("en-IN")}`}
+                            : formatPrice(order.shipping)}
                         </span>
                       </div>
 
-                      <div className="flex justify-between border-t pt-4 text-lg font-bold text-[#174c49]">
+                      <div className="flex justify-between gap-4 border-t border-[#E7EDE9] pt-3 text-lg font-bold text-[#123C3A]">
                         <span>Total</span>
-                        <span>
-                          ₹{order.total.toLocaleString("en-IN")}
-                        </span>
+                        <span>{formatPrice(order.total)}</span>
                       </div>
-
                     </div>
-
                   </div>
-                </div>
+                </article>
               );
             })}
-
           </div>
         )}
-
       </section>
 
       {/* Footer */}
-      <footer className="text-center py-8 text-gray-400 text-sm">
-        ErgoSpace — Work Better. Feel Better.
+      <footer className="border-t border-[#E7EDE9] bg-white px-4 py-7 text-center">
+        <p className="font-semibold text-[#123C3A]">ErgoSpace</p>
+        <p className="mt-1 text-xs text-gray-500">
+          Work Better. Live Smarter.
+        </p>
       </footer>
-
     </main>
   );
 }

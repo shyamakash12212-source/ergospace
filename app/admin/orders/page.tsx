@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const API_BASE = "https://ergospace-backend.onrender.com";
 
 const STATUSES = [
   "Pending",
   "Confirmed",
-  "Packed",
   "Shipped",
   "Delivered",
   "Cancelled",
 ] as const;
+
+const TRACKING_STEPS = ["Pending", "Confirmed", "Shipped", "Delivered"];
 
 interface OrderItem {
   name: string;
@@ -32,12 +33,17 @@ interface Order {
   createdAt: string;
 }
 
+const money = (amount: number) =>
+  `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+
 export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
 
   useEffect(() => {
     const token = sessionStorage.getItem("adminToken");
@@ -63,9 +69,7 @@ export default function AdminOrders() {
 
     try {
       const response = await fetch(`${API_BASE}/api/admin/orders`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
 
@@ -83,9 +87,7 @@ export default function AdminOrders() {
 
       setOrders(Array.isArray(data.orders) ? data.orders : []);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -125,22 +127,22 @@ export default function AdminOrders() {
       }
 
       if (!response.ok) {
-        throw new Error(data.message || "Unable to update status.");
+        throw new Error(data.message || "Unable to update order status.");
       }
+
+      const updatedStatus = data.order?.status || status;
 
       setOrders((previous) =>
         previous.map((order) =>
           order._id === orderId
-            ? { ...order, status: data.order.status }
+            ? { ...order, status: updatedStatus }
             : order
         )
       );
 
-      setMessage("Order status updated successfully!");
+      setMessage(`Order status changed to ${updatedStatus}.`);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
+      setError(err instanceof Error ? err.message : "Status update failed.");
     } finally {
       setUpdatingId(null);
     }
@@ -148,199 +150,401 @@ export default function AdminOrders() {
 
   function logout() {
     sessionStorage.removeItem("adminToken");
-    window.location.href = "/admin/login?next=/admin/orders";
+    window.location.href = "/admin/login";
   }
 
   const totalRevenue = orders
     .filter((order) => order.status !== "Cancelled")
-    .reduce((total, order) => total + order.totalAmount, 0);
+    .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
+
+  const pendingCount = orders.filter(
+    (order) => order.status === "Pending"
+  ).length;
+
+  const deliveredCount = orders.filter(
+    (order) => order.status === "Delivered"
+  ).length;
+
+  const filteredOrders = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return orders.filter((order) => {
+      const matchesStatus = filter === "All" || order.status === filter;
+
+      const matchesSearch =
+        !query ||
+        order._id.toLowerCase().includes(query) ||
+        order.customer?.name?.toLowerCase().includes(query) ||
+        order.customer?.phone?.includes(query);
+
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, search, filter]);
+
+  function getStatusStyle(status: string) {
+    switch (status) {
+      case "Delivered":
+        return "bg-green-100 text-green-800";
+      case "Shipped":
+        return "bg-blue-100 text-blue-800";
+      case "Confirmed":
+        return "bg-teal-100 text-teal-800";
+      case "Cancelled":
+        return "bg-red-100 text-red-800";
+      default:
+        return "bg-orange-100 text-orange-800";
+    }
+  }
+
+  function renderTimeline(status: string) {
+    if (status === "Cancelled") {
+      return (
+        <div className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+          This order has been cancelled.
+        </div>
+      );
+    }
+
+    const currentIndex = TRACKING_STEPS.indexOf(status as (typeof TRACKING_STEPS)[number]);
+
+    return (
+      <div className="flex w-full items-start pt-2">
+        {TRACKING_STEPS.map((step, index) => {
+          const completed = currentIndex >= index;
+
+          return (
+            <div key={step} className="flex flex-1 flex-col items-center">
+              <div className="flex w-full items-center">
+                {index > 0 && (
+                  <div
+                    className={`h-1 flex-1 ${
+                      currentIndex >= index ? "bg-[#2E7770]" : "bg-gray-200"
+                    }`}
+                  />
+                )}
+
+                <div
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    completed
+                      ? "bg-[#2E7770] text-white"
+                      : "bg-gray-200 text-gray-500"
+                  }`}
+                >
+                  {completed ? "✓" : index + 1}
+                </div>
+
+                {index < TRACKING_STEPS.length - 1 && (
+                  <div
+                    className={`h-1 flex-1 ${
+                      currentIndex > index ? "bg-[#2E7770]" : "bg-gray-200"
+                    }`}
+                  />
+                )}
+              </div>
+
+              <span
+                className={`mt-2 text-center text-[10px] font-medium sm:text-xs ${
+                  completed ? "text-[#123C3A]" : "text-gray-400"
+                }`}
+              >
+                {step}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-gray-100 p-4 md:p-8">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">
-            ErgoSpace Admin
-          </h1>
-          <p className="text-gray-600">Orders Management</p>
-        </div>
+    <main className="min-h-screen bg-[#F5FAF9] px-3 py-5 sm:px-5 md:px-8 md:py-8">
+      <div className="mx-auto max-w-7xl">
+        {/* Header */}
+        <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <a
+              href="/admin/dashboard"
+              className="mb-2 inline-block text-sm font-medium text-[#2E7770] hover:underline"
+            >
+              ← Back to Products Dashboard
+            </a>
 
-        <div className="flex gap-3">
-          <a
-            href="/admin/dashboard"
-            className="rounded-lg bg-teal-600 px-4 py-2 text-white hover:bg-teal-700"
-          >
-            Products
-          </a>
+            <h1 className="text-2xl font-bold text-[#123C3A] sm:text-3xl">
+              Order Management
+            </h1>
 
-          <button
-            onClick={logout}
-            className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700"
-          >
-            Logout
-          </button>
-        </div>
-      </header>
+            <p className="mt-1 text-sm text-gray-500">
+              Manage orders, customers and delivery progress.
+            </p>
+          </div>
 
-      <section className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-        <div className="rounded-xl bg-white p-6 shadow">
-          <p className="text-gray-500">Total Orders</p>
-          <h2 className="text-3xl font-bold text-gray-900">
-            {orders.length}
-          </h2>
-        </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={fetchOrders}
+              disabled={loading}
+              className="rounded-xl border border-[#D5E5DF] bg-white px-4 py-2.5 text-sm font-semibold text-[#123C3A] transition hover:bg-[#EDF5F2] disabled:opacity-50"
+            >
+              {loading ? "Refreshing..." : "↻ Refresh"}
+            </button>
 
-        <div className="rounded-xl bg-white p-6 shadow">
-          <p className="text-gray-500">Pending Orders</p>
-          <h2 className="text-3xl font-bold text-orange-600">
-            {orders.filter((order) => order.status === "Pending").length}
-          </h2>
-        </div>
+            <button
+              onClick={logout}
+              className="rounded-xl bg-[#123C3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#205B55]"
+            >
+              Logout
+            </button>
+          </div>
+        </header>
 
-        <div className="rounded-xl bg-white p-6 shadow">
-          <p className="text-gray-500">Order Value (excluding cancelled)</p>
-          <h2 className="text-3xl font-bold text-green-600">
-            ₹{totalRevenue.toLocaleString("en-IN")}
-          </h2>
-        </div>
-      </section>
+        {/* Statistics */}
+        <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-[#E7EDE9] bg-white p-4 shadow-sm sm:p-5">
+            <p className="text-xs font-medium text-gray-500 sm:text-sm">
+              Total Orders
+            </p>
+            <p className="mt-2 text-2xl font-bold text-[#123C3A] sm:text-3xl">
+              {orders.length}
+            </p>
+          </div>
 
-      {message && (
-        <p className="mb-4 rounded-lg bg-green-100 p-3 text-green-700">
-          {message}
-        </p>
-      )}
+          <div className="rounded-2xl border border-[#E7EDE9] bg-white p-4 shadow-sm sm:p-5">
+            <p className="text-xs font-medium text-gray-500 sm:text-sm">
+              Pending
+            </p>
+            <p className="mt-2 text-2xl font-bold text-orange-600 sm:text-3xl">
+              {pendingCount}
+            </p>
+          </div>
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-red-100 p-3 text-red-700">
-          {error}
-        </p>
-      )}
+          <div className="rounded-2xl border border-[#E7EDE9] bg-white p-4 shadow-sm sm:p-5">
+            <p className="text-xs font-medium text-gray-500 sm:text-sm">
+              Delivered
+            </p>
+            <p className="mt-2 text-2xl font-bold text-green-600 sm:text-3xl">
+              {deliveredCount}
+            </p>
+          </div>
 
-      <section className="rounded-xl bg-white p-5 shadow md:p-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-gray-900">
-            Customer Orders
-          </h2>
+          <div className="col-span-2 rounded-2xl border border-[#E7EDE9] bg-white p-4 shadow-sm sm:p-5 lg:col-span-1">
+            <p className="text-xs font-medium text-gray-500 sm:text-sm">
+              Order Value
+            </p>
+            <p className="mt-2 text-xl font-bold text-[#2E7770] sm:text-2xl">
+              {money(totalRevenue)}
+            </p>
+            <p className="mt-1 text-xs text-gray-400">
+              Cancelled orders excluded
+            </p>
+          </div>
+        </section>
 
-          <button
-            onClick={fetchOrders}
-            disabled={loading}
-            className="rounded-lg bg-gray-800 px-5 py-2 text-white hover:bg-gray-700 disabled:opacity-50"
-          >
-            {loading ? "Refreshing..." : "Refresh Orders"}
-          </button>
-        </div>
-
-        {loading ? (
-          <p className="py-8 text-center text-gray-600">
-            Loading orders...
-          </p>
-        ) : orders.length === 0 ? (
-          <p className="py-8 text-center text-gray-600">
-            No orders found.
-          </p>
-        ) : (
-          <div className="space-y-5">
-            {orders.map((order) => (
-              <article
-                key={order._id}
-                className="rounded-xl border border-gray-200 p-5"
-              >
-                <div className="mb-4 flex flex-wrap justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-gray-900">
-                      Order #{order._id.slice(-8).toUpperCase()}
-                    </h3>
-
-                    <p className="text-sm text-gray-500">
-                      {new Date(order.createdAt).toLocaleString("en-IN")}
-                    </p>
-                  </div>
-
-                  <span className="h-fit rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">
-                    {order.status}
-                  </span>
-                </div>
-
-                <div className="mb-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-                  <div>
-                    <p className="font-semibold text-gray-800">
-                      Customer
-                    </p>
-                    <p className="text-gray-600">{order.customer.name}</p>
-                    <p className="text-gray-600">{order.customer.phone}</p>
-                  </div>
-
-                  <div>
-                    <p className="font-semibold text-gray-800">
-                      Delivery Address
-                    </p>
-                    <p className="text-gray-600">
-                      {order.customer.address}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mb-4 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-gray-500">
-                        <th className="p-2">Product</th>
-                        <th className="p-2">Price</th>
-                        <th className="p-2">Quantity</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {order.items.map((item, index) => (
-                        <tr key={`${order._id}-${index}`} className="border-b">
-                          <td className="p-2 text-gray-800">{item.name}</td>
-                          <td className="p-2 text-gray-700">
-                            ₹{item.price.toLocaleString("en-IN")}
-                          </td>
-                          <td className="p-2 text-gray-700">
-                            {item.quantity}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-lg font-bold text-gray-900">
-                    Total: ₹{order.totalAmount.toLocaleString("en-IN")}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={order.status}
-                      onChange={(e) =>
-                        updateStatus(order._id, e.target.value)
-                      }
-                      disabled={updatingId === order._id}
-                      className="rounded-lg border border-gray-300 p-2 text-gray-800 disabled:opacity-50"
-                    >
-                      {STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </select>
-
-                    {updatingId === order._id && (
-                      <span className="text-sm text-gray-500">
-                        Updating...
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </article>
-            ))}
+        {/* Feedback */}
+        {message && (
+          <div className="mb-4 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+            ✓ {message}
           </div>
         )}
-      </section>
+
+        {error && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* Orders panel */}
+        <section className="rounded-2xl border border-[#E7EDE9] bg-white p-4 shadow-sm sm:p-6">
+          <div className="mb-5">
+            <h2 className="text-lg font-bold text-[#123C3A] sm:text-xl">
+              Customer Orders
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Search orders and update delivery status.
+            </p>
+          </div>
+
+          {/* Search and filter */}
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search order ID, customer or phone..."
+              className="min-w-0 flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-[#2E7770] focus:ring-2 focus:ring-[#2E7770]/10"
+            />
+
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#2E7770]"
+            >
+              <option value="All">All Statuses</option>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="py-12 text-center text-gray-500">
+              Loading orders...
+            </div>
+          ) : filteredOrders.length === 0 ? (
+            <div className="rounded-xl bg-[#F5FAF9] py-12 text-center">
+              <p className="text-lg font-semibold text-[#123C3A]">
+                No orders found
+              </p>
+              <p className="mt-1 text-sm text-gray-500">
+                Try changing your search or status filter.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredOrders.map((order) => (
+                <article
+                  key={order._id}
+                  className="overflow-hidden rounded-2xl border border-[#E7EDE9]"
+                >
+                  {/* Order header */}
+                  <div className="flex flex-col gap-3 bg-[#F8FBFA] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">
+                        ORDER REFERENCE
+                      </p>
+                      <h3 className="mt-1 break-all font-bold text-[#123C3A]">
+                        #{order._id.slice(-8).toUpperCase()}
+                      </h3>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {new Date(order.createdAt).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(
+                        order.status
+                      )}`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <div className="p-4 sm:p-5">
+                    {/* Customer information */}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="rounded-xl bg-gray-50 p-3">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Customer Details
+                        </p>
+                        <p className="font-semibold text-gray-900">
+                          {order.customer?.name || "Customer"}
+                        </p>
+                        <p className="mt-1 text-sm text-gray-600">
+                          {order.customer?.phone || "No phone number"}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl bg-gray-50 p-3">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Delivery Address
+                        </p>
+                        <p className="text-sm leading-relaxed text-gray-700">
+                          {order.customer?.address || "No address available"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Items */}
+                    <div className="my-4">
+                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        Ordered Items
+                      </p>
+
+                      <div className="space-y-2">
+                        {order.items?.map((item, index) => (
+                          <div
+                            key={`${order._id}-${index}`}
+                            className="flex flex-col justify-between gap-1 rounded-lg border border-gray-100 p-3 sm:flex-row sm:items-center"
+                          >
+                            <p className="text-sm font-medium text-gray-800">
+                              {item.name}
+                            </p>
+
+                            <p className="text-xs text-gray-500 sm:text-sm">
+                              {money(item.price)} × {item.quantity}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Total */}
+                    <div className="flex items-center justify-between border-t border-gray-100 py-3">
+                      <span className="text-sm font-medium text-gray-600">
+                        Order Total
+                      </span>
+                      <span className="text-xl font-bold text-[#123C3A]">
+                        {money(order.totalAmount)}
+                      </span>
+                    </div>
+
+                    {/* Timeline */}
+                    <div className="my-4 rounded-xl border border-[#E7EDE9] p-3 sm:p-4">
+                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        Delivery Progress
+                      </p>
+                      {renderTimeline(order.status)}
+                    </div>
+
+                    {/* Status controls */}
+                    <div className="flex flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                      <label
+                        htmlFor={`status-${order._id}`}
+                        className="text-sm font-semibold text-gray-700"
+                      >
+                        Update Order Status
+                      </label>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <select
+                          id={`status-${order._id}`}
+                          value={order.status}
+                          onChange={(e) =>
+                            updateStatus(order._id, e.target.value)
+                          }
+                          disabled={updatingId === order._id}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 outline-none focus:border-[#2E7770] disabled:opacity-50 sm:w-auto"
+                        >
+                          {STATUSES.map((status) => (
+                            <option key={status} value={status}>
+                              {status}
+                            </option>
+                          ))}
+                        </select>
+
+                        {updatingId === order._id && (
+                          <span className="text-xs text-gray-500">
+                            Updating...
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {!loading && filteredOrders.length > 0 && (
+            <p className="mt-5 text-center text-xs text-gray-400">
+              Showing {filteredOrders.length} of {orders.length} orders
+            </p>
+          )}
+        </section>
+
+        <footer className="mt-6 text-center text-xs text-gray-400">
+          ErgoSpace Admin · Work Better. Live Smarter.
+        </footer>
+      </div>
     </main>
   );
 }

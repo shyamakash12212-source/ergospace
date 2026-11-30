@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -19,15 +20,18 @@ const categories = [
   { name: "Mouse & Wrist Support", icon: "🖱️" },
 ];
 
+const API_URL = "https://ergospace-backend.onrender.com/api/products";
+
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [cartCount, setCartCount] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-
-  useEffect(() => {
-    const updateCartCount = () => {
+  const updateCartCount = () => {
+    try {
       const savedCart = localStorage.getItem("ergospace-cart");
       const cart = savedCart ? JSON.parse(savedCart) : [];
       const count = cart.reduce(
@@ -36,9 +40,38 @@ export default function Home() {
         0
       );
       setCartCount(count);
-    };
+    } catch {
+      setCartCount(0);
+    }
+  };
 
+  const fetchProducts = async () => {
+    setLoading(true);
+    setError("");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const response = await fetch(API_URL, {
+        signal: controller.signal,
+      });
+
+      if (!response.ok) throw new Error("Unable to load products.");
+
+      const data: Product[] = await response.json();
+      setProducts(Array.isArray(data) ? data : []);
+    } catch {
+      setError("Products could not be loaded. Please try again.");
+    } finally {
+      clearTimeout(timeout);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     updateCartCount();
+
     window.addEventListener("storage", updateCartCount);
     window.addEventListener("cartUpdated", updateCartCount);
 
@@ -49,115 +82,152 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await fetch(
-          "https://ergospace-backend.onrender.com/api/products"
-        );
-
-        if (!response.ok) throw new Error("Failed to fetch products");
-
-        const data: Product[] = await response.json();
-        setProducts(data);
-      } catch (error) {
-        console.error("Products error:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchProducts();
   }, []);
 
   const filteredProducts = products.filter((product) => {
-    const keyword = search.toLowerCase();
+    const keyword = search.trim().toLowerCase();
 
     return (
-      product.name.toLowerCase().includes(keyword) ||
-      product.category.toLowerCase().includes(keyword) ||
-      product.description.toLowerCase().includes(keyword)
+      product.name?.toLowerCase().includes(keyword) ||
+      product.category?.toLowerCase().includes(keyword) ||
+      product.description?.toLowerCase().includes(keyword)
     );
   });
 
   return (
-    <main className="min-h-screen bg-[#f8f9f7] text-[#173b3a]">
+    <main className="min-h-screen overflow-x-hidden bg-[#f8f9f7] text-[#173b3a]">
       {/* HEADER */}
-      <header className="sticky top-0 z-50 border-b border-gray-100 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-10">
-          <a href="/" className="text-2xl font-bold tracking-tight text-[#174c49]">
+      <header className="sticky top-0 z-50 border-b border-[#e7ede9] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 md:px-10">
+          <a
+            href="/"
+            className="text-xl font-bold tracking-tight text-[#174c49] sm:text-2xl"
+          >
             ErgoSpace<span className="text-[#e9a15b]">.</span>
           </a>
-<nav className="hidden items-center gap-8 text-sm font-medium md:flex">
-  <a href="/" className="text-[#174c49]">Home</a>
-  <a href="/products" className="hover:text-[#e9a15b]">Products</a>
-  <a href="/compare" className="hover:text-[#e9a15b]">Compare</a>
-  <a href="/my-orders" className="hover:text-[#e9a15b]">My Orders</a>
-  <a href="/about" className="hover:text-[#e9a15b]">About</a>
-</nav>
 
-          <div className="flex items-center gap-4">
+          {/* Desktop Navigation */}
+          <nav className="hidden items-center gap-7 text-sm font-medium md:flex">
+            <a href="/" className="text-[#174c49]">Home</a>
+            <a href="/products" className="transition hover:text-[#e9a15b]">
+  Products
+</a>
+            <a href="/compare" className="transition hover:text-[#e9a15b]">Compare</a>
+            <a href="/my-orders" className="transition hover:text-[#e9a15b]">My Orders</a>
+            <a href="/about" className="transition hover:text-[#e9a15b]">About</a>
+          </nav>
+
+          <div className="flex items-center gap-3 sm:gap-4">
             <a
               href="/cart"
-              className="relative text-sm font-medium hover:text-[#e9a15b]"
+              className="relative whitespace-nowrap text-sm font-semibold hover:text-[#e9a15b]"
             >
               🛒 Cart
               {cartCount > 0 && (
-                <span className="ml-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-[#e9a15b] px-1 text-xs font-bold text-white">
+                <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e9a15b] px-1 text-xs font-bold text-white">
                   {cartCount}
                 </span>
               )}
             </a>
+
             <a
               href="/login"
-              className="hidden rounded-full border border-[#174c49] px-5 py-2 text-sm font-semibold text-[#174c49] hover:bg-[#174c49] hover:text-white sm:inline-block"
+              className="hidden rounded-full border border-[#174c49] px-4 py-2 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:inline-flex"
             >
               Login
             </a>
+
+            {/* Mobile Menu Button */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={menuOpen}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-xl md:hidden"
+            >
+              {menuOpen ? "✕" : "☰"}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Navigation */}
+        {menuOpen && (
+          <nav className="border-t border-gray-100 bg-white px-4 py-3 md:hidden">
+            <div className="mx-auto flex max-w-7xl flex-col gap-1">
+              {[
+                ["Home", "/"],
+                ["Products", "/products"],
+                ["Compare", "/compare"],
+                ["My Orders", "/my-orders"],
+                ["About", "/about"],
+                ["Login", "/login"],
+                ["Sign Up", "/signup"],
+              ].map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-xl px-4 py-3 text-sm font-medium transition hover:bg-[#edf4f1] hover:text-[#174c49]"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* HERO */}
-      <section className="overflow-hidden px-5 py-16 md:px-10 md:py-24">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 md:grid-cols-2">
+      <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-2 md:gap-12">
           <div>
-            <span className="inline-block rounded-full bg-[#edf4f1] px-4 py-2 text-xs font-semibold tracking-wide text-[#174c49]">
+            <span className="inline-flex rounded-full bg-[#edf4f1] px-4 py-2 text-xs font-semibold tracking-wide text-[#174c49]">
               YOUR COMFORT, OUR PRIORITY
             </span>
 
-            <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight md:text-6xl">
+            <h1 className="mt-5 text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl md:text-6xl">
               Work Better.
               <br />
               <span className="text-[#e9a15b]">Feel Better.</span>
             </h1>
 
-            <p className="mt-6 max-w-lg text-base leading-7 text-gray-600">
+            <p className="mt-5 max-w-lg text-sm leading-7 text-gray-600 sm:text-base">
               Create a workspace that works for you. Discover thoughtfully
               selected ergonomic accessories for comfort, focus and productivity.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
               <a
                 href="/products"
-                className="rounded-full bg-[#174c49] px-7 py-3.5 font-semibold text-white hover:bg-[#103b39]"
+                className="inline-flex items-center justify-center rounded-full bg-[#174c49] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#103b39] sm:text-base"
               >
                 Explore Products →
               </a>
 
               <a
                 href="/compare"
-                className="rounded-full border border-[#174c49] px-7 py-3.5 font-semibold text-[#174c49] hover:bg-[#edf4f1]"
+                className="inline-flex items-center justify-center rounded-full border border-[#174c49] px-7 py-3.5 text-sm font-semibold text-[#174c49] transition hover:bg-[#edf4f1] sm:text-base"
               >
                 Compare Products
               </a>
             </div>
+
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-xs font-medium text-gray-500 sm:text-sm">
+              <span>✓ Workspace essentials</span>
+              <span>✓ Product comparison</span>
+              <span>✓ Easy shopping</span>
+            </div>
           </div>
 
-          <div className="flex min-h-[320px] items-center justify-center rounded-[2rem] bg-[#edf4f1] p-8 md:min-h-[440px]">
+          <div className="flex min-h-[260px] items-center justify-center rounded-[1.75rem] bg-[#edf4f1] p-6 sm:min-h-[340px] sm:p-8 md:min-h-[440px]">
             <div className="text-center">
-              <div className="text-8xl md:text-9xl">🪑</div>
-              <p className="mt-5 text-sm font-medium tracking-wide text-[#174c49]">
+              <div className="text-7xl sm:text-8xl md:text-9xl">🪑</div>
+              <p className="mt-4 text-xs font-semibold tracking-wide text-[#174c49] sm:mt-5 sm:text-sm">
                 DESIGN YOUR COMFORTABLE WORKSPACE
+              </p>
+              <p className="mt-2 text-xs text-gray-500 sm:text-sm">
+                Small changes. Better workdays.
               </p>
             </div>
           </div>
@@ -165,31 +235,42 @@ export default function Home() {
       </section>
 
       {/* CATEGORIES */}
-      <section className="px-5 py-14 md:px-10">
+      <section className="px-4 py-12 sm:px-6 sm:py-14 md:px-10">
         <div className="mx-auto max-w-7xl">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-wider text-[#e9a15b]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#e9a15b] sm:text-sm">
                 Shop by category
               </p>
-              <h2 className="mt-2 text-3xl font-bold">Explore Categories</h2>
+              <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
+                Explore Categories
+              </h2>
             </div>
 
-            <a href="/products" className="text-sm font-semibold text-[#174c49]">
-              View All Products →
+            <a
+              href="/products"
+              className="shrink-0 text-xs font-semibold text-[#174c49] hover:underline sm:text-sm"
+            >
+              View All →
             </a>
           </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             {categories.map((category) => (
               <a
                 key={category.name}
                 href="/products"
-                className="rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm hover:-translate-y-1 hover:shadow-md"
+                className="group rounded-2xl border border-gray-100 bg-white p-4 text-center shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:p-6"
               >
-                <div className="text-4xl">{category.icon}</div>
-                <h3 className="mt-4 font-semibold">{category.name}</h3>
-                <p className="mt-2 text-xs text-gray-500">Explore collection →</p>
+                <div className="text-3xl transition group-hover:scale-110 sm:text-4xl">
+                  {category.icon}
+                </div>
+                <h3 className="mt-3 text-sm font-semibold sm:mt-4 sm:text-base">
+                  {category.name}
+                </h3>
+                <p className="mt-2 text-xs text-gray-500">
+                  Explore collection →
+                </p>
               </a>
             ))}
           </div>
@@ -197,73 +278,129 @@ export default function Home() {
       </section>
 
       {/* FEATURED PRODUCTS */}
-      <section id="products" className="px-5 py-16 md:px-10">
+      <section id="products" className="px-4 py-12 sm:px-6 sm:py-16 md:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-[#e9a15b]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#e9a15b] sm:text-sm">
               Handpicked for you
             </p>
-            <h2 className="mt-2 text-3xl font-bold">Featured Products</h2>
-            <p className="mt-3 text-gray-500">
+            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
+              Featured Products
+            </h2>
+            <p className="mt-3 text-sm text-gray-500 sm:text-base">
               Upgrade your workspace with comfort-focused essentials.
             </p>
           </div>
 
           {/* SEARCH */}
-          <div className="mx-auto mt-8 max-w-xl">
-            <input
-              type="search"
-              placeholder="Search products..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="w-full rounded-full border border-gray-200 bg-white px-6 py-4 outline-none focus:border-[#174c49]"
-            />
+          <div className="mx-auto mt-7 max-w-xl">
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                🔎
+              </span>
+              <input
+                type="search"
+                placeholder="Search products or categories..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="w-full rounded-full border border-gray-200 bg-white py-3.5 pl-11 pr-5 text-sm outline-none transition focus:border-[#174c49] focus:ring-2 focus:ring-[#174c49]/10 sm:py-4 sm:text-base"
+              />
+            </div>
           </div>
 
           {loading ? (
-            <p className="mt-12 text-center text-gray-500">Loading products...</p>
+            <div className="mt-12 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="animate-pulse overflow-hidden rounded-2xl bg-white"
+                >
+                  <div className="h-40 bg-[#edf4f1] sm:h-56" />
+                  <div className="space-y-3 p-4">
+                    <div className="h-3 w-1/3 rounded bg-gray-200" />
+                    <div className="h-4 w-3/4 rounded bg-gray-200" />
+                    <div className="h-3 w-full rounded bg-gray-100" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="mt-10 rounded-2xl border border-red-100 bg-red-50 p-6 text-center">
+              <p className="text-sm text-red-700">{error}</p>
+              <button
+                type="button"
+                onClick={fetchProducts}
+                className="mt-4 rounded-full bg-[#174c49] px-6 py-2.5 text-sm font-semibold text-white"
+              >
+                Retry
+              </button>
+            </div>
           ) : filteredProducts.length === 0 ? (
-            <p className="mt-12 text-center text-gray-500">
-              No products found.
-            </p>
+            <div className="mt-10 rounded-2xl bg-white p-8 text-center">
+              <div className="text-4xl">🔎</div>
+              <p className="mt-3 font-semibold">No products found</p>
+              <p className="mt-2 text-sm text-gray-500">
+                Try another name or category.
+              </p>
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="mt-4 text-sm font-semibold text-[#174c49] underline"
+                >
+                  Clear search
+                </button>
+              )}
+            </div>
           ) : (
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {filteredProducts.slice(0, 8).map((product) => (
                 <article
                   key={product._id}
                   className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 >
-                  <div className="flex h-56 items-center justify-center bg-[#edf4f1] p-5">
-                    {product.image ? (
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        className="h-full w-full object-contain"
-                      />
-                    ) : (
-                      <span className="text-6xl">🖥️</span>
-                    )}
-                  </div>
+                  <a
+                    href={`/products/${product._id}`}
+                    className="block"
+                    aria-label={`View ${product.name}`}
+                  >
+                    <div className="flex h-40 items-center justify-center bg-[#edf4f1] p-3 sm:h-56 sm:p-5">
+                      {product.image ? (
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          loading="lazy"
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-5xl sm:text-6xl">🖥️</span>
+                      )}
+                    </div>
+                  </a>
 
-                  <div className="p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#e9a15b]">
+                  <div className="p-3 sm:p-5">
+                    <p className="line-clamp-1 text-[10px] font-semibold uppercase tracking-wide text-[#e9a15b] sm:text-xs">
                       {product.category}
                     </p>
 
-                    <h3 className="mt-2 text-lg font-bold">{product.name}</h3>
+                    <a href={`/products/${product._id}`}>
+                      <h3 className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm font-bold transition hover:text-[#2e7770] sm:mt-2 sm:min-h-0 sm:text-lg">
+                        {product.name}
+                      </h3>
+                    </a>
 
-                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-500">
+                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-gray-500 sm:text-sm sm:leading-6">
                       {product.description}
                     </p>
 
-                    <div className="mt-5 flex items-center justify-between">
-                      <span className="font-bold text-[#174c49]">
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-sm font-bold text-[#174c49] sm:text-base">
                         ₹{product.price.toLocaleString("en-IN")}
                       </span>
 
                       <a
-                        href="/products"
-                        className="rounded-full bg-[#174c49] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103b39]"
+                        href={`/products/${product._id}`}
+                        className="inline-flex items-center justify-center rounded-full bg-[#174c49] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#103b39] sm:px-4"
                       >
                         View Product
                       </a>
@@ -274,10 +411,10 @@ export default function Home() {
             </div>
           )}
 
-          <div className="mt-10 text-center">
+          <div className="mt-9 text-center sm:mt-10">
             <a
               href="/products"
-              className="inline-block rounded-full border border-[#174c49] px-7 py-3 font-semibold text-[#174c49] hover:bg-[#174c49] hover:text-white"
+              className="inline-flex rounded-full border border-[#174c49] px-6 py-3 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:px-7 sm:text-base"
             >
               Explore All Products →
             </a>
@@ -286,18 +423,18 @@ export default function Home() {
       </section>
 
       {/* WHY ERGOSPACE */}
-      <section className="bg-[#174c49] px-5 py-16 text-white md:px-10">
+      <section className="bg-[#174c49] px-4 py-12 text-white sm:px-6 sm:py-16 md:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-[#e9a15b]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#e9a15b] sm:text-sm">
               Why ErgoSpace
             </p>
-            <h2 className="mt-3 text-3xl font-bold">
+            <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
               Comfort Meets Productivity
             </h2>
           </div>
 
-          <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-9 grid grid-cols-2 gap-6 sm:mt-12 sm:gap-8 lg:grid-cols-4">
             {[
               {
                 icon: "🌿",
@@ -321,9 +458,13 @@ export default function Home() {
               },
             ].map((item) => (
               <div key={item.title} className="text-center">
-                <div className="text-4xl">{item.icon}</div>
-                <h3 className="mt-4 text-lg font-bold">{item.title}</h3>
-                <p className="mt-3 text-sm leading-6 text-teal-100">{item.text}</p>
+                <div className="text-3xl sm:text-4xl">{item.icon}</div>
+                <h3 className="mt-3 text-sm font-bold sm:mt-4 sm:text-lg">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-xs leading-5 text-teal-100 sm:mt-3 sm:text-sm sm:leading-6">
+                  {item.text}
+                </p>
               </div>
             ))}
           </div>
@@ -331,16 +472,18 @@ export default function Home() {
       </section>
 
       {/* COMPARE CTA */}
-      <section className="px-5 py-16 md:px-10">
-        <div className="mx-auto max-w-7xl rounded-3xl bg-[#edf4f1] px-8 py-12 text-center md:px-16">
-          <h2 className="text-3xl font-bold">Find What Works for You</h2>
-          <p className="mx-auto mt-4 max-w-xl text-gray-600">
+      <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10">
+        <div className="mx-auto max-w-7xl rounded-3xl bg-[#edf4f1] px-5 py-10 text-center sm:px-8 sm:py-12 md:px-16">
+          <h2 className="text-2xl font-bold sm:text-3xl">
+            Find What Works for You
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-gray-600 sm:text-base sm:leading-7">
             Not sure which product is right for your workspace? Compare features
             and make a choice that suits your needs.
           </p>
           <a
             href="/compare"
-            className="mt-7 inline-block rounded-full bg-[#174c49] px-7 py-3.5 font-semibold text-white hover:bg-[#103b39]"
+            className="mt-6 inline-flex rounded-full bg-[#174c49] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#103b39] sm:mt-7 sm:px-7 sm:py-3.5 sm:text-base"
           >
             Compare Products →
           </a>
@@ -348,46 +491,49 @@ export default function Home() {
       </section>
 
       {/* FOOTER */}
-      <footer className="bg-[#123b39] px-5 py-10 text-white md:px-10">
+      <footer className="bg-[#123b39] px-4 py-10 text-white sm:px-6 md:px-10">
         <div className="mx-auto max-w-7xl">
-          <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
-            <div>
-              <h2 className="text-2xl font-bold">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-2 md:grid-cols-4">
+            <div className="col-span-2 md:col-span-1">
+              <h2 className="text-xl font-bold sm:text-2xl">
                 ErgoSpace<span className="text-[#e9a15b]">.</span>
               </h2>
-              <p className="mt-3 text-sm leading-6 text-teal-100">
+              <p className="mt-3 max-w-xs text-xs leading-6 text-teal-100 sm:text-sm">
                 Build a comfortable workspace. Make every workday better.
               </p>
             </div>
 
             <div>
-              <h3 className="font-semibold">Explore</h3>
-              <div className="mt-3 flex flex-col gap-2 text-sm text-teal-100">
+              <h3 className="text-sm font-semibold sm:text-base">Explore</h3>
+              <div className="mt-3 flex flex-col gap-2 text-xs text-teal-100 sm:text-sm">
                 <a href="/" className="hover:text-white">Home</a>
-                <a href="/products" className="hover:text-white">Products</a>
+                <a href="/products" className="transition hover:text-[#e9a15b]">
+  Products
+</a>
                 <a href="/compare" className="hover:text-white">Compare</a>
               </div>
             </div>
 
             <div>
-              <h3 className="font-semibold">Account</h3>
-              <div className="mt-3 flex flex-col gap-2 text-sm text-teal-100">
+              <h3 className="text-sm font-semibold sm:text-base">Account</h3>
+              <div className="mt-3 flex flex-col gap-2 text-xs text-teal-100 sm:text-sm">
                 <a href="/login" className="hover:text-white">Login</a>
                 <a href="/signup" className="hover:text-white">Sign Up</a>
-               <a href="/my-orders" className="hover:text-white">My Orders</a>
+                <a href="/my-orders" className="hover:text-white">My Orders</a>
+                <a href="/cart" className="hover:text-white">Cart</a>
               </div>
             </div>
 
             <div>
-              <h3 className="font-semibold">Discover</h3>
-              <div className="mt-3 flex flex-col gap-2 text-sm text-teal-100">
+              <h3 className="text-sm font-semibold sm:text-base">Discover</h3>
+              <div className="mt-3 flex flex-col gap-2 text-xs text-teal-100 sm:text-sm">
                 <a href="/about" className="hover:text-white">About ErgoSpace</a>
                 <a href="/compare" className="hover:text-white">Product Comparison</a>
               </div>
             </div>
           </div>
 
-          <div className="mt-10 border-t border-teal-800 pt-6 text-center text-xs text-teal-200">
+          <div className="mt-8 border-t border-teal-800 pt-6 text-center text-xs text-teal-200 sm:mt-10">
             © 2026 ErgoSpace. All rights reserved.
           </div>
         </div>
