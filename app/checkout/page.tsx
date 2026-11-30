@@ -76,14 +76,33 @@ export default function CheckoutPage() {
         .filter(Boolean)
         .join(", ");
 
-      const response = await fetch(
-        "https://ergospace-backend.onrender.com/api/orders",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+      const customerToken = localStorage.getItem(
+        "ergospace-customer-token"
+      );
+
+      const isLoggedIn = Boolean(customerToken);
+
+      const endpoint = isLoggedIn
+        ? "https://ergospace-backend.onrender.com/api/customer/orders"
+        : "https://ergospace-backend.onrender.com/api/orders";
+
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+
+      if (customerToken) {
+        headers.Authorization = `Bearer ${customerToken}`;
+      }
+
+      const requestBody = isLoggedIn
+        ? {
+            address: fullAddress,
+            items: cart.map((item) => ({
+              productId: item._id,
+              quantity: item.quantity,
+            })),
+          }
+        : {
             customer: {
               name: customer.name,
               phone: customer.phone,
@@ -93,9 +112,13 @@ export default function CheckoutPage() {
               productId: item._id,
               quantity: item.quantity,
             })),
-          }),
-        }
-      );
+          };
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(requestBody),
+      });
 
       const data = await response.json();
 
@@ -116,15 +139,27 @@ export default function CheckoutPage() {
         trackingToken: data.trackingToken,
       };
 
-      localStorage.setItem("ergospace-last-order", JSON.stringify(order));
+      if (isLoggedIn) {
+        localStorage.setItem(
+          "ergospace-customer-last-order",
+          JSON.stringify(order)
+        );
+      } else {
+        localStorage.setItem(
+          "ergospace-last-order",
+          JSON.stringify(order)
+        );
 
-      const savedOrders = localStorage.getItem("ergospace-orders");
-      const previousOrders = savedOrders ? JSON.parse(savedOrders) : [];
+        const savedOrders = localStorage.getItem("ergospace-orders");
+        const previousOrders = savedOrders
+          ? JSON.parse(savedOrders)
+          : [];
 
-      localStorage.setItem(
-        "ergospace-orders",
-        JSON.stringify([order, ...previousOrders])
-      );
+        localStorage.setItem(
+          "ergospace-orders",
+          JSON.stringify([order, ...previousOrders])
+        );
+      }
 
       localStorage.removeItem("ergospace-cart");
       setCart([]);

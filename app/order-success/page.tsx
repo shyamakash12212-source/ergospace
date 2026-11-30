@@ -32,10 +32,22 @@ export default function OrderSuccessPage() {
   const [order, setOrder] = useState<Order | null>(null);
 
   useEffect(() => {
-    const savedOrder = localStorage.getItem("ergospace-last-order");
+    const customerToken = localStorage.getItem(
+      "ergospace-customer-token"
+    );
+
+    const storageKey = customerToken
+      ? "ergospace-customer-last-order"
+      : "ergospace-last-order";
+
+    const savedOrder = localStorage.getItem(storageKey);
 
     if (savedOrder) {
-      setOrder(JSON.parse(savedOrder));
+      try {
+        setOrder(JSON.parse(savedOrder));
+      } catch {
+        setOrder(null);
+      }
     }
   }, []);
 
