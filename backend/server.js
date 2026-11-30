@@ -81,7 +81,38 @@ app.get("/api/products", async (req, res) => {
     });
   }
 });
- // Create website order (guest checkout)
+ 
+// Get a single product by ID
+app.get("/api/products/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid product ID.",
+      });
+    }
+
+    const product = await Product.findById(id).lean();
+
+    if (!product) {
+      return res.status(404).json({
+        message: "Product not found.",
+      });
+    }
+
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    return res.status(200).json(product);
+  } catch (error) {
+    console.error("Get single product error:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to load product.",
+    });
+  }
+});
+
+// Create website order (guest checkout)
 // Guest checkout disabled: website orders require customer authentication.
 app.post("/api/orders", (req, res) => {
   return res.status(401).json({
