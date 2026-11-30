@@ -31,6 +31,13 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
 
+  const handleLogout = () => {
+    localStorage.removeItem("ergospace-customer-token");
+    localStorage.removeItem("ergospace-customer");
+    localStorage.removeItem("ergospace-customer-last-order");
+    window.location.href = "/";
+  };
+
   const updateCartCount = () => {
     try {
       const savedCart = localStorage.getItem("ergospace-cart");
@@ -154,12 +161,21 @@ export default function Home() {
             </a>
 
             {customerName ? (
-              <a
-                href="/my-orders"
-                className="hidden rounded-full border border-[#174c49] px-4 py-2 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:inline-flex"
-              >
-                Hi, {customerName}!
-              </a>
+              <>
+                <a
+                  href="/my-orders"
+                  className="hidden rounded-full border border-[#174c49] px-4 py-2 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:inline-flex"
+                >
+                  Hi, {customerName}!
+                </a>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex whitespace-nowrap text-sm font-semibold text-[#174c49] transition hover:text-[#e9a15b]"
+                >
+                  Logout
+                </button>
+              </>
             ) : (
               <a
                 href="/login"
@@ -205,6 +221,18 @@ export default function Home() {
                   {label}
                 </a>
               ))}
+              {customerName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="rounded-xl px-4 py-3 text-left text-sm font-medium text-[#174c49] transition hover:bg-[#edf4f1] hover:text-[#e9a15b]"
+                >
+                  Logout
+                </button>
+              )}
             </div>
           </nav>
         )}
