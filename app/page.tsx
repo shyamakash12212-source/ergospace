@@ -29,6 +29,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [cartCount, setCartCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [customerName, setCustomerName] = useState("");
 
   const updateCartCount = () => {
     try {
@@ -82,6 +83,27 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    const token = localStorage.getItem("ergospace-customer-token");
+    const savedCustomer = localStorage.getItem("ergospace-customer");
+
+    if (!token || !savedCustomer) {
+      setCustomerName("");
+      return;
+    }
+
+    try {
+      const customer = JSON.parse(savedCustomer);
+      setCustomerName(
+        typeof customer.name === "string" && customer.name.trim()
+          ? customer.name.trim()
+          : "there"
+      );
+    } catch {
+      setCustomerName("");
+    }
+  }, []);
+
+  useEffect(() => {
     fetchProducts();
   }, []);
 
@@ -131,12 +153,21 @@ export default function Home() {
               )}
             </a>
 
-            <a
-              href="/login"
-              className="hidden rounded-full border border-[#174c49] px-4 py-2 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:inline-flex"
-            >
-              Login
-            </a>
+            {customerName ? (
+              <a
+                href="/my-orders"
+                className="hidden rounded-full border border-[#174c49] px-4 py-2 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:inline-flex"
+              >
+                Hi, {customerName}!
+              </a>
+            ) : (
+              <a
+                href="/login"
+                className="hidden rounded-full border border-[#174c49] px-4 py-2 text-sm font-semibold text-[#174c49] transition hover:bg-[#174c49] hover:text-white sm:inline-flex"
+              >
+                Login
+              </a>
+            )}
 
             {/* Mobile Menu Button */}
             <button
@@ -161,8 +192,9 @@ export default function Home() {
                 ["Compare", "/compare"],
                 ["My Orders", "/my-orders"],
                 ["About", "/about"],
-                ["Login", "/login"],
-                ["Sign Up", "/signup"],
+                ...(customerName
+                  ? [[`Hi, ${customerName}!`, "/my-orders"]]
+                  : [["Login", "/login"], ["Sign Up", "/signup"]]),
               ].map(([label, href]) => (
                 <a
                   key={label}
