@@ -13,6 +13,7 @@ const Product = require("./models/Product");
 const Order = require("./models/Order");
 const Admin = require("./models/Admin");
 const Customer = require("./models/Customer");
+const Review = require("./models/Review");
 const verifyCustomer = require("./middleware/customerAuth");
 const verifyAdmin = require("./middleware/auth");
 
@@ -109,6 +110,90 @@ app.get("/api/products/:id", async (req, res) => {
     return res.status(500).json({
       message: "Unable to load product.",
     });
+  }
+});
+
+
+// Get reviews for a product
+app.get("/api/products/:id/reviews", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid product ID." });
+    }
+
+    const productExists = await Product.exists({ _id: id });
+
+    if (!productExists) {
+      return res.status(404).json({ message: "Product not found." });
+    }
+
+    const reviews = await Review.find({ product: id })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const totalReviews = reviews.length;
+    const averageRating = totalReviews
+      ? Number((reviews.reduce((sum, review) => sum + review.rating, 0) / totalReviews).toFixed(1))
+      : 0;
+
+    return res.status(200).json({ reviews, totalReviews, averageRating });
+  } catch (error) {
+    console.error("Get product reviews error:", error.message);
+    return res.status(500).json({ message: "Unable to load reviews." });
+  }
+});
+
+// Submit a product review (customer login required)
+app.post("/api/products/:id/reviews", verifyCustomer, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rating, comment } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid product ID." });
+    }
+
+    const productExists = await Product.exists({ _id: id });
+
+    if (!productExists) {
+      return res.status(404).json({ message: "Product not found." });
+    }
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: "Rating must be a whole number between 1 and 5." });
+    }
+
+    if (typeof comment !== "string" || comment.trim().length < 5 || comment.trim().length > 1000) {
+      return res.status(400).json({ message: "Review must contain between 5 and 1000 characters." });
+    }
+
+    const customer = await Customer.findById(req.customer.id);
+
+    if (!customer) {
+      return res.status(401).json({ message: "Customer account not found. Please log in again." });
+    }
+
+    const review = await Review.create({
+      product: id,
+      customer: customer._id,
+      customerName: customer.name,
+      rating,
+      comment: comment.trim(),
+    });
+
+    return res.status(201).json({
+      message: "Review submitted successfully.",
+      review,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "You have already reviewed this product." });
+    }
+
+    console.error("Submit product review error:", error.message);
+    return res.status(500).json({ message: "Unable to submit review." });
   }
 });
 
