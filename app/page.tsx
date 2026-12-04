@@ -129,11 +129,12 @@ export default function Home() {
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-[#e7ede9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 md:px-10">
-          <a
-            href="/"
-            className="text-xl font-bold tracking-tight text-[#174c49] sm:text-2xl"
-          >
-            ErgoSpace<span className="text-[#e9a15b]">.</span>
+          <a href="/" aria-label="ErgoSpace Home" className="inline-flex items-center">
+            <img
+              src="/ergospace-logo.webp"
+              alt="ErgoSpace"
+              className="h-12 w-12 object-contain sm:h-14 sm:w-14"
+            />
           </a>
 
           {/* Desktop Navigation */}
@@ -237,6 +238,15 @@ export default function Home() {
           </nav>
         )}
       </header>
+
+      {/* ERGOSPACE HOMEPAGE BANNER */}
+      <section className="w-full">
+        <img
+          src="/ergospace-home-banner.webp"
+          alt="ErgoSpace — Work Better. Feel Better."
+          className="block h-auto w-full"
+        />
+      </section>
 
       {/* HERO */}
       <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
