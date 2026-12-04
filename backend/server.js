@@ -670,6 +670,7 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       price,
       description,
       image,
+      images,
       features,
     } = req.body;
 
@@ -699,12 +700,28 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       });
     }
 
+    if (
+      images !== undefined &&
+      (!Array.isArray(images) ||
+        images.length > 5 ||
+        !images.every((url) => typeof url === "string"))
+    ) {
+      return res.status(400).json({
+        message: "Images must be an array of up to 5 image URLs.",
+      });
+    }
+
     const product = await Product.create({
       name: name.trim(),
       category: category.trim(),
       price,
       description: description.trim(),
       image: typeof image === "string" ? image.trim() : "",
+      images: Array.isArray(images)
+        ? images.map((url) => url.trim()).filter(Boolean)
+        : typeof image === "string" && image.trim()
+          ? [image.trim()]
+          : [],
       features: Array.isArray(features)
         ? features.map((feature) => feature.trim()).filter(Boolean)
         : [],
@@ -768,6 +785,53 @@ app.post(
   }
 );
 
+// Upload multiple product gallery images to Cloudinary
+app.post(
+  "/api/upload-multiple",
+  verifyAdmin,
+  upload.array("images", 5),
+  async (req, res) => {
+    try {
+      if (!req.files || req.files.length === 0) {
+        return res.status(400).json({
+          message: "Please select at least one image.",
+        });
+      }
+
+      const imageUrls = await Promise.all(
+        req.files.map(
+          (file) =>
+            new Promise((resolve, reject) => {
+              const stream = cloudinary.uploader.upload_stream(
+                {
+                  folder: "ergospace/products",
+                  resource_type: "image",
+                },
+                (error, result) => {
+                  if (error) reject(error);
+                  else resolve(result.secure_url);
+                }
+              );
+
+              stream.end(file.buffer);
+            })
+        )
+      );
+
+      res.status(200).json({
+        message: "Gallery images uploaded successfully.",
+        imageUrls,
+      });
+    } catch (error) {
+      console.error("Multiple image upload error:", error.message);
+
+      res.status(500).json({
+        message: "Unable to upload gallery images.",
+      });
+    }
+  }
+);
+
 // Update product
 app.put("/api/products/:id", verifyAdmin, async (req, res) => {
   try {
@@ -787,6 +851,7 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
       "price",
       "description",
       "image",
+      "images",
       "features",
     ];
 
@@ -843,6 +908,17 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
     }
 
     if (
+      updates.images !== undefined &&
+      (!Array.isArray(updates.images) ||
+        updates.images.length > 5 ||
+        !updates.images.every((url) => typeof url === "string"))
+    ) {
+      return res.status(400).json({
+        message: "Images must be an array of up to 5 image URLs.",
+      });
+    }
+
+    if (
       updates.features !== undefined &&
       (!Array.isArray(updates.features) ||
         !updates.features.every(
@@ -861,6 +937,12 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
         }
       }
     );
+
+    if (Array.isArray(updates.images)) {
+      updates.images = updates.images
+        .map((url) => url.trim())
+        .filter(Boolean);
+    }
 
     if (Array.isArray(updates.features)) {
       updates.features = updates.features
