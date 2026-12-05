@@ -239,14 +239,6 @@ export default function Home() {
         )}
       </header>
 
-      {/* ERGOSPACE HOMEPAGE BANNER */}
-      <section className="w-full">
-        <img
-          src="/ergospace-home-banner.webp"
-          alt="ErgoSpace — Work Better. Feel Better."
-          className="block h-auto w-full"
-        />
-      </section>
 
       {/* HERO */}
       <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
