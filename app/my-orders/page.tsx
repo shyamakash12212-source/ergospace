@@ -21,7 +21,28 @@ type Customer = {
   state: string;
   pincode: string;
 };
+type Cancellation = {
+  requested?: boolean;
+  reason?: string;
+  requestedAt?: string;
+  status?: string;
+  adminNote?: string;
+};
 
+type ReturnRequest = {
+  requested?: boolean;
+  reason?: string;
+  requestedAt?: string;
+  status?: string;
+  adminNote?: string;
+};
+
+type Refund = {
+  status?: string;
+  amount?: number;
+  transactionReference?: string;
+  completedAt?: string;
+};
 type Order = {
   customer: Customer;
   items: CartItem[];
@@ -33,6 +54,9 @@ type Order = {
   trackingToken?: string;
   status?: string;
   createdAt?: string;
+  cancellation?: Cancellation;
+  returnRequest?: ReturnRequest;
+  refund?: Refund;
 };
 
 const API_BASE = "https://ergospace-backend.onrender.com";
@@ -52,6 +76,9 @@ export default function MyOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [actionReasons, setActionReasons] = useState<Record<string, string>>({});
+  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
+  const [actionMessages, setActionMessages] = useState<Record<string, string>>({});
 
   const loadOrders = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -154,7 +181,25 @@ export default function MyOrdersPage() {
                   backendOrder.updatedAt ||
                   new Date().toISOString(),
                 createdAt: backendOrder.createdAt,
-                status: backendOrder.status || "Pending",
+status: backendOrder.status || "Pending",
+cancellation: backendOrder.cancellation || {
+  requested: false,
+  reason: "",
+  status: "None",
+  adminNote: "",
+},
+returnRequest: backendOrder.returnRequest || {
+  requested: false,
+  reason: "",
+  status: "None",
+  adminNote: "",
+},
+refund: backendOrder.refund || {
+  status: "Not Applicable",
+  amount: 0,
+  transactionReference: "",
+  completedAt: "",
+},
               } as Order;
             });
           }
@@ -264,6 +309,69 @@ export default function MyOrdersPage() {
     loadOrders();
   }, [loadOrders]);
 
+  const submitOrderAction = async (
+    order: Order,
+    action: "cancel" | "return"
+  ) => {
+    const orderId = order.backendOrderId;
+    const token = localStorage.getItem("ergospace-customer-token");
+    const reason = (actionReasons[orderId || ""] || "").trim();
+
+    if (!orderId || !token) {
+      setError("Please sign in to manage this order.");
+      return;
+    }
+
+    if (reason.length < 3 || reason.length > 500) {
+      setActionMessages((previous) => ({
+        ...previous,
+        [orderId]: "Please enter a reason between 3 and 500 characters.",
+      }));
+      return;
+    }
+
+    setActionLoading((previous) => ({ ...previous, [orderId]: true }));
+    setActionMessages((previous) => ({ ...previous, [orderId]: "" }));
+
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/customer/orders/${orderId}/${action}`,
+        {
+          method: action === "cancel" ? "PATCH" : "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ reason }),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to process your request.");
+      }
+
+      setActionReasons((previous) => ({ ...previous, [orderId]: "" }));
+      setActionMessages((previous) => ({
+        ...previous,
+        [orderId]: data.message || "Your request was submitted successfully.",
+      }));
+
+      await loadOrders(true);
+    } catch (err) {
+      setActionMessages((previous) => ({
+        ...previous,
+        [orderId]:
+          err instanceof Error
+            ? err.message
+            : "Something went wrong. Please try again.",
+      }));
+    } finally {
+      setActionLoading((previous) => ({ ...previous, [orderId]: false }));
+    }
+  };
+
   const formatPrice = (price: number) =>
     `₹${(Number(price) || 0).toLocaleString("en-IN")}`;
 
@@ -303,7 +411,8 @@ export default function MyOrdersPage() {
     }
   };
 
-  const getStatusMessage = (status?: string) => {
+
+    const getStatusMessage = (status?: string) => {
     switch (status) {
       case "Delivered":
         return "Your order has been delivered.";
@@ -319,7 +428,6 @@ export default function MyOrdersPage() {
         return "We have received your order.";
     }
   };
-
   return (
     <main className="min-h-screen bg-[#F5FAF9] text-[#123C3A]">
       {/* Header */}
@@ -608,6 +716,171 @@ export default function MyOrdersPage() {
                         <span>Total</span>
                         <span>{formatPrice(order.total)}</span>
                       </div>
+                    </div>
+
+                    {/* Customer order actions and refund information */}
+                    <div className="mt-6 rounded-xl border border-[#E7EDE9] bg-[#F8FBFA] p-4 sm:p-5">
+                      <h3 className="font-semibold text-[#123C3A]">
+                        Order Actions & Refund Details
+                      </h3>
+
+                      {!order.backendOrderId ? (
+                        <p className="mt-2 text-sm text-gray-600">
+                          Sign in to your customer account to manage this order.
+                        </p>
+                      ) : (
+                        <>
+                          {actionMessages[order.backendOrderId] && (
+                            <p
+                              role="status"
+                              className="mt-3 rounded-lg bg-white p-3 text-sm text-[#2E7770]"
+                            >
+                              {actionMessages[order.backendOrderId]}
+                            </p>
+                          )}
+
+                          {(currentStatus === "Pending" ||
+                            currentStatus === "Confirmed") &&
+                            !order.cancellation?.requested && (
+                              <div className="mt-4">
+                                <p className="text-sm font-semibold text-gray-800">
+                                  Need to cancel this order?
+                                </p>
+                                <p className="mt-1 text-xs text-gray-500">
+                                  Cancellation is available before packing.
+                                </p>
+                                <textarea
+                                  value={actionReasons[order.backendOrderId] || ""}
+                                  onChange={(event) =>
+                                    setActionReasons((previous) => ({
+                                      ...previous,
+                                      [order.backendOrderId!]: event.target.value,
+                                    }))
+                                  }
+                                  maxLength={500}
+                                  rows={3}
+                                  placeholder="Please tell us why you want to cancel..."
+                                  className="mt-3 w-full rounded-xl border border-[#D5E4DE] bg-white p-3 text-sm outline-none focus:border-[#2E7770]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => submitOrderAction(order, "cancel")}
+                                  disabled={!!actionLoading[order.backendOrderId]}
+                                  className="mt-3 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                                >
+                                  {actionLoading[order.backendOrderId]
+                                    ? "Processing..."
+                                    : "Cancel Order"}
+                                </button>
+                              </div>
+                            )}
+
+                          {order.cancellation?.requested && (
+                            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+                              <p className="font-semibold text-red-700">
+                                Cancellation: {order.cancellation.status || "Requested"}
+                              </p>
+                              <p className="mt-1 text-sm text-gray-700">
+                                Reason: {order.cancellation.reason || "Not provided"}
+                              </p>
+                              {order.cancellation.adminNote && (
+                                <p className="mt-2 text-sm text-gray-600">
+                                  Admin note: {order.cancellation.adminNote}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {currentStatus === "Delivered" &&
+                            !order.returnRequest?.requested && (
+                              <div className="mt-4">
+                                <p className="text-sm font-semibold text-gray-800">
+                                  Would you like to return this order?
+                                </p>
+                                <p className="mt-1 text-xs text-gray-500">
+                                  You can submit a return request for a delivered order.
+                                </p>
+                                <textarea
+                                  value={actionReasons[order.backendOrderId] || ""}
+                                  onChange={(event) =>
+                                    setActionReasons((previous) => ({
+                                      ...previous,
+                                      [order.backendOrderId!]: event.target.value,
+                                    }))
+                                  }
+                                  maxLength={500}
+                                  rows={3}
+                                  placeholder="Please tell us why you want to return this order..."
+                                  className="mt-3 w-full rounded-xl border border-[#D5E4DE] bg-white p-3 text-sm outline-none focus:border-[#2E7770]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => submitOrderAction(order, "return")}
+                                  disabled={!!actionLoading[order.backendOrderId]}
+                                  className="mt-3 rounded-xl bg-[#123C3A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2E7770] disabled:opacity-60"
+                                >
+                                  {actionLoading[order.backendOrderId]
+                                    ? "Submitting..."
+                                    : "Request Return"}
+                                </button>
+                              </div>
+                            )}
+
+                          {order.returnRequest?.requested && (
+                            <div className="mt-4 rounded-lg border border-[#D5E4DE] bg-white p-3">
+                              <p className="font-semibold text-[#123C3A]">
+                                Return Status: {order.returnRequest.status || "Requested"}
+                              </p>
+                              <p className="mt-1 text-sm text-gray-600">
+                                Reason: {order.returnRequest.reason || "Not provided"}
+                              </p>
+                              {order.returnRequest.adminNote && (
+                                <p className="mt-2 text-sm text-gray-600">
+                                  Admin note: {order.returnRequest.adminNote}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {order.refund &&
+                            order.refund.status &&
+                            order.refund.status !== "Not Applicable" && (
+                              <div className="mt-4 rounded-lg border border-[#D5E4DE] bg-white p-3">
+                                <h4 className="font-semibold text-[#123C3A]">
+                                  Refund Information
+                                </h4>
+                                <div className="mt-2 space-y-2 text-sm text-gray-600">
+                                  <p>
+                                    Refund Status:{" "}
+                                    <span className="font-semibold text-[#2E7770]">
+                                      {order.refund.status}
+                                    </span>
+                                  </p>
+                                  <p>
+                                    Refund Amount:{" "}
+                                    <span className="font-semibold text-gray-800">
+                                      {formatPrice(order.refund.amount ?? order.total)}
+                                    </span>
+                                  </p>
+                                  {order.refund.transactionReference && (
+                                    <p className="break-all">
+                                      Transaction Reference:{" "}
+                                      <span className="font-medium text-gray-800">
+                                        {order.refund.transactionReference}
+                                      </span>
+                                    </p>
+                                  )}
+                                  {order.refund.completedAt && (
+                                    <p>
+                                      Completed On:{" "}
+                                      {formatDate(order.refund.completedAt)}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                        </>
+                      )}
                     </div>
                   </div>
                 </article>
