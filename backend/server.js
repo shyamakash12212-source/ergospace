@@ -14,6 +14,7 @@ const Order = require("./models/Order");
 const Admin = require("./models/Admin");
 const Customer = require("./models/Customer");
 const Review = require("./models/Review");
+const Contact = require("./models/Contact");
 const verifyCustomer = require("./middleware/customerAuth");
 const verifyAdmin = require("./middleware/auth");
 
@@ -194,6 +195,169 @@ app.post("/api/products/:id/reviews", verifyCustomer, async (req, res) => {
 
     console.error("Submit product review error:", error.message);
     return res.status(500).json({ message: "Unable to submit review." });
+  }
+});
+// Submit a contact enquiry
+app.post("/api/contact", async (req, res) => {
+  try {
+    const { name, email, phone, subject, message } = req.body;
+
+    if (
+      typeof name !== "string" ||
+      name.trim().length < 2 ||
+      name.trim().length > 80
+    ) {
+      return res.status(400).json({ message: "Enter a valid name." });
+    }
+
+    if (
+      typeof email !== "string" ||
+      email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      return res.status(400).json({ message: "Enter a valid email address." });
+    }
+
+    if (
+      phone !== undefined &&
+      phone !== "" &&
+      (typeof phone !== "string" || !/^\d{10}$/.test(phone))
+    ) {
+      return res.status(400).json({ message: "Enter a valid 10-digit phone number." });
+    }
+
+    if (
+      typeof subject !== "string" ||
+      subject.trim().length < 3 ||
+      subject.trim().length > 120
+    ) {
+      return res.status(400).json({ message: "Subject must contain 3 to 120 characters." });
+    }
+
+    if (
+      typeof message !== "string" ||
+      message.trim().length < 10 ||
+      message.trim().length > 2000
+    ) {
+      return res.status(400).json({ message: "Message must contain 10 to 2000 characters." });
+    }
+
+    const enquiry = await Contact.create({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone || "",
+      subject: subject.trim(),
+      message: message.trim(),
+    });
+
+    return res.status(201).json({
+      message: "Your enquiry has been submitted successfully.",
+      enquiryId: enquiry._id,
+    });
+  } catch (error) {
+    console.error("Contact enquiry error:", error.message);
+    return res.status(500).json({
+      message: "Unable to submit your enquiry. Please try again.",
+    });
+  }
+});
+
+// Get all customer enquiries (Admin only)
+app.get("/api/admin/contacts", verifyAdmin, async (req, res) => {
+  try {
+    const enquiries = await Contact.find()
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    return res.status(200).json({
+      count: enquiries.length,
+      enquiries,
+    });
+  } catch (error) {
+    console.error("Fetch contacts error:", error.message);
+    return res.status(500).json({
+      message: "Unable to fetch contact enquiries.",
+    });
+  }
+});
+
+// Get one customer enquiry (Admin only)
+app.get("/api/admin/contacts/:id", verifyAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid enquiry ID." });
+    }
+
+    const enquiry = await Contact.findById(id).lean();
+
+    if (!enquiry) {
+      return res.status(404).json({ message: "Enquiry not found." });
+    }
+
+    return res.status(200).json({ enquiry });
+  } catch (error) {
+    console.error("Fetch contact error:", error.message);
+    return res.status(500).json({
+      message: "Unable to fetch contact enquiry.",
+    });
+  }
+});
+
+// Update enquiry status and admin note (Admin only)
+app.patch("/api/admin/contacts/:id", verifyAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, adminNote } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid enquiry ID." });
+    }
+
+    const updates = {};
+    const allowedStatuses = ["New", "In Progress", "Resolved"];
+
+    if (status !== undefined) {
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({ message: "Invalid status." });
+      }
+      updates.status = status;
+    }
+
+    if (adminNote !== undefined) {
+      if (typeof adminNote !== "string" || adminNote.trim().length > 1000) {
+        return res.status(400).json({ message: "Invalid admin note." });
+      }
+      updates.adminNote = adminNote.trim();
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        message: "Provide a status or admin note.",
+      });
+    }
+
+    const enquiry = await Contact.findByIdAndUpdate(
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).lean();
+
+    if (!enquiry) {
+      return res.status(404).json({ message: "Enquiry not found." });
+    }
+
+    return res.status(200).json({
+      message: "Enquiry updated successfully.",
+      enquiry,
+    });
+  } catch (error) {
+    console.error("Update contact error:", error.message);
+    return res.status(500).json({
+      message: "Unable to update enquiry.",
+    });
   }
 });
 
