@@ -442,21 +442,29 @@ export default function AdminDashboard() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <a
-              href="/admin/orders"
-              className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
-            >
-              Manage Orders
-            </a>
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#123C3A] transition hover:bg-[#EAF4F1]"
-            >
-              Logout
-            </button>
-          </div>
+         <div className="flex flex-wrap gap-2">
+  <a
+    href="/admin/orders"
+    className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+  >
+    Manage Orders
+  </a>
+
+  <a
+    href="/admin/contacts"
+    className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+  >
+    Contact Enquiries
+  </a>
+
+  <button
+    type="button"
+    onClick={logout}
+    className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#123C3A] transition hover:bg-[#EAF4F1]"
+  >
+    Logout
+  </button>
+</div>
         </header>
 
         <section className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

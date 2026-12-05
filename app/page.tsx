@@ -599,6 +599,8 @@ export default function Home() {
               <div className="mt-3 flex flex-col gap-2 text-xs text-teal-100 sm:text-sm">
                 <a href="/about" className="hover:text-white">About ErgoSpace</a>
                 <a href="/compare" className="hover:text-white">Product Comparison</a>
+                <a href="/contact" className="hover:text-white">Contact Us</a>
+<a href="/faq" className="hover:text-white">FAQs</a>
               </div>
             </div>
           </div>

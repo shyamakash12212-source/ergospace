@@ -310,7 +310,7 @@ app.get("/api/admin/contacts/:id", verifyAdmin, async (req, res) => {
 app.patch("/api/admin/contacts/:id", verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, adminNote } = req.body;
+    const { status, adminNote, adminReply } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ message: "Invalid enquiry ID." });
@@ -331,6 +331,18 @@ app.patch("/api/admin/contacts/:id", verifyAdmin, async (req, res) => {
         return res.status(400).json({ message: "Invalid admin note." });
       }
       updates.adminNote = adminNote.trim();
+    }
+            if (adminReply !== undefined) {
+      if (
+        typeof adminReply !== "string" ||
+        adminReply.trim().length > 2000
+      ) {
+        return res.status(400).json({
+          message: "Invalid customer reply.",
+        });
+      }
+
+      updates.adminReply = adminReply.trim();
     }
 
     if (Object.keys(updates).length === 0) {

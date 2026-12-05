@@ -52,11 +52,14 @@ export default function AdminLogin() {
       const params = new URLSearchParams(window.location.search);
       const requestedNext = params.get("next");
 
-      const destination =
-        requestedNext === "/admin/orders"
-          ? "/admin/orders"
-          : "/admin/dashboard";
+      const allowedDestinations = [
+  "/admin/orders",
+  "/admin/contacts",
+];
 
+const destination = allowedDestinations.includes(requestedNext || "")
+  ? requestedNext!
+  : "/admin/dashboard";
       window.location.replace(destination);
     } catch (err) {
       setError(

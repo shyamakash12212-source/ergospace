@@ -48,6 +48,16 @@ const contactSchema = new mongoose.Schema(
       maxlength: 1000,
       default: "",
     },
+    adminReply: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+      default: "",
+    },
+    repliedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
