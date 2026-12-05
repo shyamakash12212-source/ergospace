@@ -82,7 +82,7 @@ app.get("/api/products", async (req, res) => {
     });
   }
 });
- 
+
 // Get a single product by ID
 app.get("/api/products/:id", async (req, res) => {
   try {
@@ -661,6 +661,7 @@ app.post("/api/admin/login", async (req, res) => {
   }
 });
 
+
 // Add product
 app.post("/api/products", verifyAdmin, async (req, res) => {
   try {
@@ -672,6 +673,7 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       image,
       images,
       features,
+      wellbeingBenefits,
     } = req.body;
 
     if (
@@ -711,6 +713,28 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       });
     }
 
+    if (
+      wellbeingBenefits !== undefined &&
+      (!Array.isArray(wellbeingBenefits) ||
+        wellbeingBenefits.length > 10 ||
+        !wellbeingBenefits.every(
+          (benefit) =>
+            benefit &&
+            typeof benefit === "object" &&
+            !Array.isArray(benefit) &&
+            typeof benefit.text === "string" &&
+            benefit.text.trim() &&
+            (benefit.sourceTitle === undefined ||
+              typeof benefit.sourceTitle === "string") &&
+            (benefit.sourceUrl === undefined ||
+              typeof benefit.sourceUrl === "string")
+        ))
+    ) {
+      return res.status(400).json({
+        message: "Wellbeing benefits must contain valid benefit descriptions.",
+      });
+    }
+
     const product = await Product.create({
       name: name.trim(),
       category: category.trim(),
@@ -725,6 +749,16 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       features: Array.isArray(features)
         ? features.map((feature) => feature.trim()).filter(Boolean)
         : [],
+      wellbeingBenefits: Array.isArray(wellbeingBenefits)
+  ? wellbeingBenefits.map((benefit) => ({
+      text: benefit.text.trim(),
+      sourceTitle: benefit.sourceTitle?.trim() || "",
+      sourceUrl: benefit.sourceUrl?.trim() || "",
+      generatedBy:
+        benefit.generatedBy === "rule" ? "rule" : "admin",
+      approved: benefit.approved === true,
+    }))
+  : [],
     });
 
     res.status(201).json({
@@ -739,6 +773,7 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
     });
   }
 });
+
 
 // Upload image to Cloudinary
 app.post(
@@ -846,14 +881,15 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
     const updates = {};
 
     const allowedFields = [
-      "name",
-      "category",
-      "price",
-      "description",
-      "image",
-      "images",
-      "features",
-    ];
+  "name",
+  "category",
+  "price",
+  "description",
+  "image",
+  "images",
+  "features",
+  "wellbeingBenefits",
+];
 
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
@@ -930,6 +966,33 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
       });
     }
 
+
+    // Validate wellbeing benefits
+    if (
+      updates.wellbeingBenefits !== undefined &&
+      (!Array.isArray(updates.wellbeingBenefits) ||
+        updates.wellbeingBenefits.length > 10 ||
+        !updates.wellbeingBenefits.every(
+          (benefit) =>
+            benefit &&
+            typeof benefit === "object" &&
+            !Array.isArray(benefit) &&
+            typeof benefit.text === "string" &&
+            benefit.text.trim() &&
+            (benefit.sourceTitle === undefined ||
+              typeof benefit.sourceTitle === "string") &&
+            (benefit.sourceUrl === undefined ||
+              typeof benefit.sourceUrl === "string") &&
+            (benefit.approved === undefined ||
+              typeof benefit.approved === "boolean")
+        ))
+    ) {
+      return res.status(400).json({
+        message: "Wellbeing benefits contain invalid data.",
+      });
+    }
+
+    // Normalize product fields
     ["name", "category", "description", "image"].forEach(
       (field) => {
         if (typeof updates[field] === "string") {
@@ -948,6 +1011,23 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
       updates.features = updates.features
         .map((feature) => feature.trim())
         .filter(Boolean);
+    }
+
+    if (Array.isArray(updates.wellbeingBenefits)) {
+      updates.wellbeingBenefits = updates.wellbeingBenefits.map(
+        (benefit) => ({
+          text: benefit.text.trim(),
+          sourceTitle: benefit.sourceTitle?.trim() || "",
+          sourceUrl: benefit.sourceUrl?.trim() || "",
+         generatedBy:
+  benefit.generatedBy === "rule"
+    ? "rule"
+    : benefit.generatedBy === "ai"
+      ? "ai"
+      : "admin",
+          approved: benefit.approved === true,
+        })
+      );
     }
 
     const product = await Product.findByIdAndUpdate(

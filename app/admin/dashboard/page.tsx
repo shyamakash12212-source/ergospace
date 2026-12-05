@@ -11,6 +11,14 @@ import {
 const API_BASE = "https://ergospace-backend.onrender.com";
 const API_URL = `${API_BASE}/api/products`;
 
+interface WellbeingBenefit {
+  text: string;
+  sourceTitle?: string;
+  sourceUrl?: string;
+  generatedBy: "rule" | "ai" | "admin";
+  approved: boolean;
+}
+
 interface Product {
   _id: string;
   name: string;
@@ -18,7 +26,9 @@ interface Product {
   price: number;
   description: string;
   image?: string;
+  images?: string[];
   features?: string[];
+  wellbeingBenefits?: WellbeingBenefit[];
 }
 
 const emptyForm = {
@@ -40,13 +50,16 @@ export default function AdminDashboard() {
   const [uploading, setUploading] = useState(false);
 
   const [form, setForm] = useState(emptyForm);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [existingImages, setExistingImages] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [wellbeingBenefits, setWellbeingBenefits] = useState<WellbeingBenefit[]>([]);
+  const [generatingBenefits, setGeneratingBenefits] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [preview, setPreview] = useState("");
+  const [previews, setPreviews] = useState<string[]>([]);
 
   useEffect(() => {
     const token = sessionStorage.getItem("adminToken");
@@ -60,15 +73,16 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (selectedImage) {
-      const objectUrl = URL.createObjectURL(selectedImage);
-      setPreview(objectUrl);
+    const objectUrls = selectedImages.map((file) =>
+      URL.createObjectURL(file)
+    );
 
-      return () => URL.revokeObjectURL(objectUrl);
-    }
+    setPreviews(objectUrls);
 
-    setPreview(form.image.trim());
-  }, [selectedImage, form.image]);
+    return () => {
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [selectedImages]);
 
   const categories = useMemo(
     () => Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
@@ -117,53 +131,150 @@ export default function AdminDashboard() {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   }
+  function generateWellbeingBenefits() {
+  setGeneratingBenefits(true);
+  setError("");
+
+  const text = [
+    form.name,
+    form.category,
+    form.description,
+    form.features,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const suggestions: WellbeingBenefit[] = [];
+
+    if (
+    (text.includes("laptop") &&
+      (text.includes("stand") ||
+        text.includes("riser") ||
+        text.includes("holder"))) ||
+    text.includes("adjustable height") ||
+    text.includes("height adjustable") ||
+    text.includes("screen riser")
+  ) {
+    suggestions.push({
+      text: "An adjustable laptop stand can help position the screen closer to eye level, supporting a more comfortable viewing posture.",
+      generatedBy: "rule",
+      approved: false,
+    });
+  }
+
+  if (
+    text.includes("wrist") ||
+    text.includes("mouse pad") ||
+    text.includes("wrist support")
+  ) {
+    suggestions.push({
+      text: "A wrist-support surface may provide cushioning during computer use. Keep your wrists relaxed and avoid prolonged pressure.",
+      generatedBy: "rule",
+      approved: false,
+    });
+  }
+
+  if (
+    text.includes("ergonomic chair") ||
+    text.includes("office chair") ||
+    text.includes("lumbar")
+  ) {
+    suggestions.push({
+      text: "A chair with suitable back support can help users maintain a more supported sitting posture.",
+      generatedBy: "rule",
+      approved: false,
+    });
+  }
+
+  if (
+    text.includes("footrest") ||
+    text.includes("foot rest")
+  ) {
+    suggestions.push({
+      text: "A footrest can help support the feet when the chair height makes it difficult to rest them comfortably on the floor.",
+      generatedBy: "rule",
+      approved: false,
+    });
+  }
+
+  if (suggestions.length === 0) {
+    setError(
+      "No matching suggestions found. Add relevant product features or ergonomic keywords and try again."
+    );
+  } else {
+    setWellbeingBenefits(suggestions);
+    setMessage(`${suggestions.length} suggestions generated. Review them before approval.`);
+  }
+
+  setGeneratingBenefits(false);
+}
 
   function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
 
-    if (!file) {
-      setSelectedImage(null);
-      return;
-    }
+    if (files.length === 0) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose a valid image file.");
+    if (existingImages.length + selectedImages.length + files.length > 5) {
+      setError("A product can have a maximum of 5 gallery images.");
       e.target.value = "";
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image must be 5 MB or less.");
+    if (files.some((file) => !file.type.startsWith("image/"))) {
+      setError("Please choose valid image files.");
+      e.target.value = "";
+      return;
+    }
+
+    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
+      setError("Each image must be 5 MB or less.");
       e.target.value = "";
       return;
     }
 
     setError("");
-    setSelectedImage(file);
+    setSelectedImages((previous) => [...previous, ...files]);
+    e.target.value = "";
   }
 
-  async function uploadImage(token: string): Promise<string> {
-    if (!selectedImage) return form.image.trim();
-
+  async function uploadImages(token: string): Promise<string[]> {
     const imageData = new FormData();
-    imageData.append("image", selectedImage);
+
+    selectedImages.forEach((file) => {
+      imageData.append("images", file);
+    });
 
     setUploading(true);
 
     try {
-      const response = await fetch(`${API_BASE}/api/upload`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: imageData,
-      });
+      let uploadedUrls: string[] = [];
 
-      const data = await response.json();
+      if (selectedImages.length > 0) {
+        const response = await fetch(`${API_BASE}/api/upload-multiple`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: imageData,
+        });
 
-      if (!response.ok) {
-        throw new Error(data.message || "Image upload failed.");
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Gallery image upload failed.");
+        }
+
+        uploadedUrls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
       }
 
-      return data.imageUrl;
+      const mainImage =
+  existingImages[0] || uploadedUrls[0] || form.image.trim() || "";
+
+      const combinedImages = [
+        ...(mainImage ? [mainImage] : []),
+        ...existingImages.filter((url) => url !== mainImage),
+        ...uploadedUrls,
+      ];
+
+      return Array.from(new Set(combinedImages)).slice(0, 5);
     } finally {
       setUploading(false);
     }
@@ -198,19 +309,29 @@ export default function AdminDashboard() {
     setSaving(true);
 
     try {
-      const imageUrl = await uploadImage(token);
+      const galleryImages = await uploadImages(token);
 
-      const productData = {
-        name: form.name.trim(),
-        category: form.category.trim(),
-        price,
-        description: form.description.trim(),
-        image: imageUrl,
-        features: form.features
-          .split("\n")
-          .map((feature) => feature.trim())
-          .filter(Boolean),
-      };
+     const productData = {
+  name: form.name.trim(),
+  category: form.category.trim(),
+  price,
+  description: form.description.trim(),
+  image: galleryImages[0] || "",
+  images: galleryImages,
+  features: form.features
+    .split("\n")
+    .map((feature) => feature.trim())
+    .filter(Boolean),
+  wellbeingBenefits: wellbeingBenefits
+    .filter((benefit) => benefit.text.trim())
+    .map((benefit) => ({
+      text: benefit.text.trim(),
+      sourceTitle: benefit.sourceTitle || "",
+      sourceUrl: benefit.sourceUrl || "",
+      generatedBy: benefit.generatedBy,
+      approved: benefit.approved,
+    })),
+};
 
       const response = await fetch(
         editingId ? `${API_URL}/${editingId}` : API_URL,
@@ -250,7 +371,15 @@ export default function AdminDashboard() {
       image: product.image || "",
       features: product.features?.join("\n") || "",
     });
-    setSelectedImage(null);
+    setWellbeingBenefits(product.wellbeingBenefits || []);
+    setSelectedImages([]);
+    setExistingImages(
+      product.images?.length
+        ? product.images
+        : product.image
+          ? [product.image]
+          : []
+    );
     setMessage("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -291,8 +420,10 @@ export default function AdminDashboard() {
   function cancelEdit() {
     setEditingId(null);
     setForm(emptyForm);
-    setSelectedImage(null);
-    setPreview("");
+    setWellbeingBenefits([]);
+    setSelectedImages([]);
+    setExistingImages([]);
+    setPreviews([]);
   }
 
   return (
@@ -452,29 +583,51 @@ export default function AdminDashboard() {
 
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-semibold text-[#294641]">
-                Upload Image (maximum 5 MB)
+                Product Gallery (up to 5 images, maximum 5 MB each)
               </label>
               <input
                 type="file"
                 accept="image/*"
+                multiple
                 onChange={handleImageChange}
                 className="w-full rounded-xl border border-[#DCE5E1] bg-[#FBFDFC] p-3 text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#EAF4F1] file:px-4 file:py-2 file:font-semibold file:text-[#205B55]"
               />
+              <p className="mt-2 text-xs text-[#72817B]">
+                Select multiple product photos. The first image will be the main product image.
+              </p>
+              {(existingImages.length > 0 || previews.length > 0) && (
+                <div className="mt-4">
+                  <p className="mb-3 text-xs font-semibold text-[#72817B]">
+                    Gallery Preview ({existingImages.length + previews.length}/5)
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {existingImages.map((url, index) => (
+                      <div key={`saved-${index}`} className="rounded-xl border border-[#E3ECE7] bg-[#F5FAF9] p-2">
+                        <img src={url} alt={`Saved product image ${index + 1}`} className="h-24 w-24 rounded-lg object-cover" />
+                        <button type="button" onClick={() => {
+                            const remaining = existingImages.filter((_, i) => i !== index);
+                            setExistingImages(remaining);
 
-              {selectedImage && (
-                <p className="mt-2 text-xs text-[#2E7770]">
-                  Selected: {selectedImage.name}
-                </p>
-              )}
-
-              {preview && (
-                <div className="mt-4 inline-block rounded-xl border border-[#E3ECE7] bg-[#F5FAF9] p-2">
-                  <p className="mb-2 text-xs font-semibold text-[#72817B]">Image Preview</p>
-                  <img
-                    src={preview}
-                    alt="Product preview"
-                    className="h-40 w-40 rounded-lg object-cover"
-                  />
+                            if (form.image === url) {
+                              setForm((previous) => ({
+                                ...previous,
+                                image: remaining[0] || "",
+                              }));
+                            }
+                          }} className="mt-1 w-full text-xs font-semibold text-red-600">
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    {previews.map((url, index) => (
+                      <div key={`new-${index}`} className="rounded-xl border border-[#E3ECE7] bg-[#F5FAF9] p-2">
+                        <img src={url} alt={`New product image ${index + 1}`} className="h-24 w-24 rounded-lg object-cover" />
+                        <button type="button" onClick={() => setSelectedImages((previous) => previous.filter((_, i) => i !== index))} className="mt-1 w-full text-xs font-semibold text-red-600">
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -512,6 +665,87 @@ export default function AdminDashboard() {
                 Enter each feature on a separate line.
               </p>
             </div>
+            <div className="md:col-span-2 rounded-2xl border border-[#DCE5E1] bg-[#F5FAF9] p-5">
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h3 className="font-bold text-[#123C3A]">
+        Ergonomic Insight Generator
+      </h3>
+      <p className="mt-1 text-xs text-gray-500">
+        Rule-based suggestions. Review and approve before publishing.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={generateWellbeingBenefits}
+      disabled={generatingBenefits || !form.name.trim() || !form.category.trim()}
+      className="rounded-xl bg-[#2E7770] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#205B55] disabled:opacity-50"
+    >
+      {generatingBenefits ? "Generating..." : "Generate Suggestions"}
+    </button>
+  </div>
+
+  {wellbeingBenefits.length > 0 && (
+    <div className="mt-5 space-y-4">
+      {wellbeingBenefits.map((benefit, index) => (
+        <div
+          key={index}
+          className="rounded-xl border border-[#DCE5E1] bg-white p-4"
+        >
+          <label className="mb-2 block text-sm font-semibold text-[#294641]">
+            Suggestion {index + 1}
+          </label>
+
+          <textarea
+            value={benefit.text}
+            onChange={(e) =>
+              setWellbeingBenefits((previous) =>
+                previous.map((item, i) =>
+                  i === index ? { ...item, text: e.target.value } : item
+                )
+              )
+            }
+            rows={3}
+            className={inputClass}
+          />
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-[#294641]">
+              <input
+                type="checkbox"
+                checked={benefit.approved}
+                onChange={(e) =>
+                  setWellbeingBenefits((previous) =>
+                    previous.map((item, i) =>
+                      i === index
+                        ? { ...item, approved: e.target.checked }
+                        : item
+                    )
+                  )
+                }
+                className="h-4 w-4 accent-[#2E7770]"
+              />
+              Approve for customer display
+            </label>
+
+            <button
+              type="button"
+              onClick={() =>
+                setWellbeingBenefits((previous) =>
+                  previous.filter((_, i) => i !== index)
+                )
+              }
+              className="text-sm font-semibold text-red-600 hover:text-red-700"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
 
             <div className="flex flex-wrap gap-3 md:col-span-2">
               <button

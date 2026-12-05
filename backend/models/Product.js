@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const productSchema = new mongoose.Schema({
@@ -29,6 +30,32 @@ const productSchema = new mongoose.Schema({
     type: [String],
     default: [],
   },
+  wellbeingBenefits: [
+    {
+      text: {
+        type: String,
+        required: true,
+        trim: true,
+      },
+      sourceTitle: {
+        type: String,
+        default: "",
+      },
+      sourceUrl: {
+        type: String,
+        default: "",
+      },
+      generatedBy: {
+        type: String,
+       enum: ["rule", "ai", "admin"],
+        default: "admin",
+      },
+      approved: {
+        type: Boolean,
+        default: false,
+      },
+    },
+  ],
 });
 
 module.exports = mongoose.model("Product", productSchema, "products");

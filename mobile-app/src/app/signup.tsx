@@ -102,6 +102,7 @@ const [loading, setLoading] = useState(false);
   <TextInput
     style={styles.passwordInput}
     placeholder="Create password (minimum 8 characters)"
+    placeholderTextColor="#888888"
     secureTextEntry={!showPassword}
     value={password}
     onChangeText={setPassword}
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     fontSize: 15,
   },
-  passwordContainer: {
+ passwordContainer: {
   height: 52,
   borderWidth: 1,
   borderColor: '#DDDDDD',
@@ -199,18 +200,23 @@ const styles = StyleSheet.create({
   flexDirection: 'row',
   alignItems: 'center',
   marginBottom: 20,
+  backgroundColor: '#FFFFFF',
 },
 
 passwordInput: {
   flex: 1,
-  height: '100%',
+  height: 52,
   paddingHorizontal: 15,
+  paddingVertical: 0,
   fontSize: 15,
+  color: '#222222',
+  backgroundColor: '#FFFFFF',
+  textAlignVertical: 'center',
 },
 
 eyeButton: {
   paddingHorizontal: 15,
-  height: '100%',
+  height: 52,
   justifyContent: 'center',
   alignItems: 'center',
 },

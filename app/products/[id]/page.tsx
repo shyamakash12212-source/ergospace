@@ -4,6 +4,14 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+type WellbeingBenefit = {
+  text: string;
+  sourceTitle?: string;
+  sourceUrl?: string;
+  generatedBy: "rule" | "ai" | "admin";
+  approved: boolean;
+};
+
 type Product = {
   _id: string;
   name: string;
@@ -11,9 +19,10 @@ type Product = {
   description: string;
   price: number;
   image?: string;
+  images?: string[];
   features?: string[];
+  wellbeingBenefits?: WellbeingBenefit[];
 };
-
 type ProductReview = {
   _id: string;
   customerName: string;
@@ -22,144 +31,31 @@ type ProductReview = {
   createdAt: string;
 };
 
-type ErgonomicBenefit = {
-  icon: string;
-  title: string;
-  description: string;
-};
 
-function getScienceBenefits(product: Product): ErgonomicBenefit[] {
-  const category = `${product.category} ${product.name}`.toLowerCase();
-
-  if (category.includes("laptop") || category.includes("stand")) {
-    return [
-      {
-        icon: "🧍",
-        title: "Neck Posture",
-        description:
-          "Raising the laptop screen can help reduce prolonged downward neck bending and support a more neutral head position.",
-      },
-      {
-        icon: "👀",
-        title: "Viewing Position",
-        description:
-          "Positioning the display at a comfortable height and distance can help support a more comfortable viewing setup.",
-      },
-      {
-        icon: "⌨️",
-        title: "Better Workstation Setup",
-        description:
-          "Using an external keyboard and mouse with a laptop stand allows the screen and hands to be positioned more independently.",
-      },
-      {
-        icon: "🔄",
-        title: "Posture Variation",
-        description:
-          "A flexible workstation makes it easier to adjust your setup and change positions throughout your workday.",
-      },
-    ];
-  }
-
-  if (category.includes("chair") || category.includes("seat")) {
-    return [
-      {
-        icon: "🪑",
-        title: "Spinal Support",
-        description:
-          "Suitable back support can help support a more neutral sitting posture while working at a desk.",
-      },
-      {
-        icon: "⚙️",
-        title: "Adjustable Position",
-        description:
-          "Adjusting seat height and back support helps accommodate your desk height and individual sitting needs.",
-      },
-      {
-        icon: "🧍",
-        title: "Posture & Comfort",
-        description:
-          "A suitable chair setup may help reduce discomfort associated with prolonged awkward sitting positions.",
-      },
-      {
-        icon: "🔄",
-        title: "Movement Matters",
-        description:
-          "Even with supportive seating, regularly changing positions and taking movement breaks remains important.",
-      },
-    ];
-  }
-
-  if (
-    category.includes("wrist") ||
-    category.includes("mouse") ||
-    category.includes("keyboard")
-  ) {
-    return [
-      {
-        icon: "🤲",
-        title: "Neutral Wrist Position",
-        description:
-          "A well-arranged mouse and keyboard setup can help avoid prolonged bending of the wrists during computer use.",
-      },
-      {
-        icon: "💻",
-        title: "Forearm Alignment",
-        description:
-          "Positioning your input devices comfortably can help maintain relaxed forearms and reduce awkward reaching.",
-      },
-      {
-        icon: "🫧",
-        title: "Pressure & Comfort",
-        description:
-          "A cushioned support may improve comfort. Avoid resting your wrists against hard edges or applying prolonged pressure.",
-      },
-      {
-        icon: "🔄",
-        title: "Regular Breaks",
-        description:
-          "Changing position and taking regular breaks helps avoid staying in the same posture for extended periods.",
-      },
-    ];
-  }
-
-  return [
-    {
-      icon: "🧩",
-      title: "Workspace Organization",
-      description:
-        "Organizing frequently used items within comfortable reach can reduce unnecessary reaching and awkward movements.",
-    },
-    {
-      icon: "🧍",
-      title: "Comfortable Positioning",
-      description:
-        "Adjust your workstation to help maintain a comfortable position during desk activities.",
-    },
-    {
-      icon: "🔄",
-      title: "Flexible Setup",
-      description:
-        "A flexible workspace makes it easier to make adjustments and vary your posture throughout the day.",
-    },
-    {
-      icon: "🌿",
-      title: "Healthy Work Habits",
-      description:
-        "Ergonomic accessories work best alongside regular movement, breaks and a workstation adjusted to your needs.",
-    },
-  ];
-}
 
 function ProductDetailsContent() {
   const params = useParams();
   const id = params.id as string;
 
   const [product, setProduct] = useState<Product | null>(null);
+  const [activeImage, setActiveImage] = useState("");
+
+  useEffect(() => {
+    setActiveImage("");
+  }, [id]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
   const [cartMessage, setCartMessage] = useState("");
+  const [cartCount, setCartCount] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [relatedReviewSummaries, setRelatedReviewSummaries] = useState<
+    Record<string, {
+      averageRating: number;
+      totalReviews: number;
+      available: boolean;
+    }>
+  >({});
 
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [averageRating, setAverageRating] = useState(0);
@@ -172,6 +68,40 @@ function ProductDetailsContent() {
   const [reviewError, setReviewError] = useState("");
 
   const [retryCount, setRetryCount] = useState(0);
+  const [activeTab, setActiveTab] = useState<"description" | "reviews" | "related">("description");
+
+  useEffect(() => {
+    const updateCartCount = () => {
+      try {
+        const savedCart = localStorage.getItem("ergospace-cart");
+        const cart = savedCart ? JSON.parse(savedCart) : [];
+
+        const total = Array.isArray(cart)
+          ? cart.reduce(
+              (sum, item) =>
+                sum + (Number.isFinite(Number(item.quantity))
+                  ? Math.max(0, Number(item.quantity))
+                  : 1),
+              0
+            )
+          : 0;
+
+        setCartCount(total);
+      } catch {
+        setCartCount(0);
+      }
+    };
+
+    updateCartCount();
+    window.addEventListener("cartUpdated", updateCartCount);
+    window.addEventListener("storage", updateCartCount);
+
+    return () => {
+      window.removeEventListener("cartUpdated", updateCartCount);
+      window.removeEventListener("storage", updateCartCount);
+    };
+  }, []);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -241,9 +171,11 @@ function ProductDetailsContent() {
       cancelled = true;
     };
   }, [id, retryCount]);
-    // Fetch related products
+    // Fetch related products and their genuine review summaries
   useEffect(() => {
     if (!product) return;
+
+    let cancelled = false;
 
     const loadRelatedProducts = async () => {
       try {
@@ -280,13 +212,62 @@ function ProductDetailsContent() {
           ),
         ].slice(0, 3);
 
+        if (cancelled) return;
+
         setRelatedProducts(selected);
+        setRelatedReviewSummaries({});
+
+        const summaries = await Promise.all(
+          selected.map(async (item) => {
+            try {
+              const reviewResponse = await fetch(
+                `https://ergospace-backend.onrender.com/api/products/${encodeURIComponent(item._id)}/reviews`,
+                { headers: { Accept: "application/json" } }
+              );
+
+              if (!reviewResponse.ok) {
+                throw new Error(`Review request failed: ${reviewResponse.status}`);
+              }
+
+              const reviewData = await reviewResponse.json();
+
+              return [
+                item._id,
+                {
+                  averageRating:
+                    typeof reviewData.averageRating === "number"
+                      ? reviewData.averageRating
+                      : 0,
+                  totalReviews:
+                    typeof reviewData.totalReviews === "number"
+                      ? reviewData.totalReviews
+                      : 0,
+                  available: true,
+                },
+              ] as const;
+            } catch (error) {
+              console.error(`Related product review fetch error (${item._id}):`, error);
+              return [
+                item._id,
+                { averageRating: 0, totalReviews: 0, available: false },
+              ] as const;
+            }
+          })
+        );
+
+        if (!cancelled) {
+          setRelatedReviewSummaries(Object.fromEntries(summaries));
+        }
       } catch (error) {
         console.error("Related products fetch error:", error);
       }
     };
 
     loadRelatedProducts();
+
+    return () => {
+      cancelled = true;
+    };
   }, [product]);
 
   // Load genuine customer reviews and check login status
@@ -407,28 +388,47 @@ function ProductDetailsContent() {
   const addToCart = () => {
     if (!product) return;
 
-    const savedCart = localStorage.getItem("ergospace-cart");
-    const cart = savedCart ? JSON.parse(savedCart) : [];
+    try {
+      const savedCart = localStorage.getItem("ergospace-cart");
+      const parsedCart = savedCart ? JSON.parse(savedCart) : [];
 
-    const existingItem = cart.find(
-      (item: { _id: string }) => item._id === product._id
-    );
+      if (!Array.isArray(parsedCart)) {
+        throw new Error("Your saved cart is invalid. Please clear your cart and try again.");
+      }
 
-    let updatedCart;
-
-    if (existingItem) {
-      updatedCart = cart.map((item: { _id: string; quantity: number }) =>
-        item._id === product._id
-          ? { ...item, quantity: item.quantity + quantity }
-          : item
+      const cart = parsedCart;
+      const existingItem = cart.find(
+        (item: { _id?: string }) => item?._id === product._id
       );
-    } else {
-      updatedCart = [...cart, { ...product, quantity }];
-    }
 
-    localStorage.setItem("ergospace-cart", JSON.stringify(updatedCart));
-    window.dispatchEvent(new Event("cartUpdated"));
-    setCartMessage("Product added to cart successfully!");
+      const currentQuantity = existingItem
+        ? Math.max(1, Number(existingItem.quantity) || 1)
+        : 0;
+
+      if (currentQuantity + quantity > 99) {
+        setCartMessage("Maximum 99 units of this product can be added to your cart.");
+        return;
+      }
+
+      const updatedCart = existingItem
+        ? cart.map((item: { _id: string; quantity?: number }) =>
+            item._id === product._id
+              ? { ...item, quantity: currentQuantity + quantity }
+              : item
+          )
+        : [...cart, { ...product, quantity }];
+
+      localStorage.setItem("ergospace-cart", JSON.stringify(updatedCart));
+      window.dispatchEvent(new Event("cartUpdated"));
+      setCartMessage("Product added to your cart successfully!");
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      setCartMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to add this product. Please try again."
+      );
+    }
   };
 
   if (loading) {
@@ -472,19 +472,42 @@ function ProductDetailsContent() {
     );
   }
 
+  const productImages = Array.from(
+    new Set([
+      ...(product.images || []).filter(Boolean),
+      ...(product.image ? [product.image] : []),
+    ])
+  );
+  const displayedImage = productImages.includes(activeImage)
+    ? activeImage
+    : productImages[0] || "";
+
   return (
     <main className="min-h-screen bg-[#f8f9f7] text-[#173b3a]">
-      <header className="bg-white border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-5 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-5">
-          <Link href="/" className="text-2xl font-bold text-[#174c49]">
-            ErgoSpace
+      <header className="sticky top-0 z-50 border-b border-[#E7EDE9] bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-6">
+          <Link href="/" className="flex items-center gap-2" aria-label="ErgoSpace Home">
+            <img
+              src="/ergospace-logo.webp"
+              alt="ErgoSpace"
+              className="h-12 w-12 object-contain"
+            />
+            <span className="text-xl font-bold text-[#123C3A]">ErgoSpace</span>
           </Link>
 
-          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-medium">
-            <Link href="/" className="hover:text-orange-500">Home</Link>
-            <Link href="/products" className="hover:text-orange-500">Products</Link>
-            <Link href="/compare" className="hover:text-orange-500">Compare</Link>
+          <nav className="flex flex-wrap items-center gap-4 text-sm font-medium sm:gap-6">
+            <Link href="/" className="hover:text-[#D99A55]">Home</Link>
+            <Link href="/products" className="hover:text-[#D99A55]">Products</Link>
+            <Link href="/compare" className="hover:text-[#D99A55]">Compare</Link>
+            <Link href="/about" className="hover:text-[#D99A55]">About</Link>
           </nav>
+
+          <Link
+            href="/cart"
+            className="rounded-full bg-[#123C3A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2E7770]"
+          >
+            Cart ({cartCount})
+          </Link>
         </div>
       </header>
 
@@ -496,17 +519,44 @@ function ProductDetailsContent() {
           ← Back to Products
         </Link>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 items-start">
-          <div className="bg-[#edf4f1] rounded-2xl md:rounded-3xl min-h-[280px] sm:min-h-[360px] md:min-h-[420px] flex items-center justify-center p-4 sm:p-8">
-            {product.image ? (
-              <img
-                src={product.image}
-                alt={product.name}
-                className="w-full h-[260px] sm:h-[340px] md:h-[400px] object-contain"
-              />
-            ) : (
-              <span className="text-9xl">🪑</span>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(220px,0.65fr)] gap-6 lg:gap-8 items-start">
+          <div className="flex min-w-0 flex-col-reverse gap-3 sm:flex-row">
+            {productImages.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-1 sm:max-h-[420px] sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden sm:pb-0">
+                {productImages.map((image, index) => (
+                  <button
+                    key={`${image}-${index}`}
+                    type="button"
+                    onClick={() => setActiveImage(image)}
+                    aria-label={`View product image ${index + 1}`}
+                    aria-pressed={displayedImage === image}
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white p-1 transition sm:h-20 sm:w-20 ${
+                      displayedImage === image
+                        ? "border-[#2E7770]"
+                        : "border-[#E7EDE9] hover:border-[#2E7770]"
+                    }`}
+                  >
+                    <img
+                      src={image}
+                      alt={`${product.name} thumbnail ${index + 1}`}
+                      className="h-full w-full rounded-lg object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
+
+            <div className="flex min-h-[280px] min-w-0 flex-1 items-center justify-center rounded-2xl bg-[#edf4f1] p-4 sm:min-h-[360px] sm:rounded-3xl sm:p-8 md:min-h-[420px]">
+              {displayedImage ? (
+                <img
+                  src={displayedImage}
+                  alt={product.name}
+                  className="h-[260px] w-full object-contain sm:h-[340px] md:h-[400px]"
+                />
+              ) : (
+                <span className="text-9xl">🪑</span>
+              )}
+            </div>
           </div>
 
           <div className="py-2 md:py-4 min-w-0">
@@ -515,6 +565,19 @@ function ProductDetailsContent() {
             </p>
 
             <h1 className="text-3xl md:text-4xl font-bold mt-3 md:mt-4 break-words">{product.name}</h1>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              {totalReviews > 0 ? (
+                <>
+                  <span className="font-semibold text-[#D99A55]">★ {averageRating.toFixed(1)} / 5</span>
+                  <span className="text-gray-500">
+                    ({totalReviews} {totalReviews === 1 ? "review" : "reviews"})
+                  </span>
+                </>
+              ) : (
+                <span className="text-gray-500">No reviews yet</span>
+              )}
+            </div>
 
             <p className="text-2xl font-bold text-[#174c49] mt-4 md:mt-6">
               ₹{product.price}
@@ -540,80 +603,31 @@ function ProductDetailsContent() {
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQuantity((current) => current + 1)}
-                  className="w-12 h-12 text-xl font-semibold text-[#174c49] hover:bg-[#edf4f1]"
+                  onClick={() => setQuantity((current) => Math.min(99, current + 1))}
+                  disabled={quantity >= 99}
+                  className="w-12 h-12 text-xl font-semibold text-[#174c49] hover:bg-[#edf4f1] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   +
                 </button>
               </div>
             </div>
 
-            <h2 className="text-lg sm:text-xl font-semibold">Product Description</h2>
-            <p className="text-gray-600 leading-7 mt-3">
-              {product.description}
-            </p>
-
-            {product.features && product.features.length > 0 && (
-              <div className="mt-6 md:mt-8">
-                <h2 className="text-xl font-semibold">Key Features</h2>
-                <ul className="mt-4 space-y-3">
-                  {product.features.map((feature, index) => (
-                    <li key={index} className="flex gap-3 text-gray-600">
-                      <span className="text-[#174c49] font-bold">✓</span>
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <section className="mt-7 md:mt-9">
-              <div className="rounded-2xl md:rounded-3xl bg-[#123c3a] p-5 sm:p-7 text-white">
-                <p className="text-xs sm:text-sm uppercase tracking-[0.18em] text-[#b8d8cf] font-semibold">
-                  Ergonomics &amp; Wellbeing
-                </p>
-                <h2 className="mt-2 text-2xl sm:text-3xl font-bold">
-                  The Science of Ergonomic Comfort
-                </h2>
-                <p className="mt-3 text-sm sm:text-base leading-7 text-[#e1eeea]">
-                  Thoughtful workstation adjustments can help support comfortable positioning
-                  and reduce prolonged awkward postures.
-                </p>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                {getScienceBenefits(product).map((benefit, index) => (
-                  <article
-                    key={index}
-                    className="rounded-2xl border border-[#dce9e4] bg-white p-4 sm:p-5 shadow-sm"
+            {cartMessage && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-4 flex flex-col items-center justify-between gap-3 rounded-xl border border-[#b8d8cf] bg-[#F5FAF9] p-4 text-center sm:flex-row sm:text-left"
+              >
+                <p className="font-medium text-[#123C3A]">{cartMessage}</p>
+                {cartMessage.includes("successfully") && (
+                  <Link
+                    href="/cart"
+                    className="shrink-0 rounded-full bg-[#123C3A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2E7770]"
                   >
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf4f1] text-xl">
-                        {benefit.icon}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="font-semibold text-[#174c49]">
-                          {benefit.title}
-                        </h3>
-                        <p className="mt-2 text-sm leading-6 text-gray-600">
-                          {benefit.description}
-                        </p>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                    View Cart
+                  </Link>
+                )}
               </div>
-
-              <p className="mt-4 text-xs leading-5 text-gray-500">
-                Ergonomic benefits vary by individual, product fit and workstation setup.
-                These products are not intended to diagnose, treat or cure medical conditions.
-                Regular movement and professional advice when needed are important.
-              </p>
-            </section>
-\n            {cartMessage && (
-              <p className="mt-4 text-center text-green-700 font-medium">
-                {cartMessage}
-              </p>
             )}
 
             <button
@@ -630,10 +644,145 @@ function ProductDetailsContent() {
               Continue Shopping
             </Link>
           </div>
+
+
+<aside className="min-w-0 rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm sm:p-6">
+  <h2 className="text-xl font-bold text-[#123C3A]">Key Features</h2>
+
+  {product.features && product.features.length > 0 ? (
+    <ul className="mt-4 space-y-4">
+      {product.features.map((feature, index) => (
+        <li key={index} className="flex gap-3 text-sm leading-6 text-gray-600">
+          <span className="font-bold text-[#2E7770]">✓</span>
+          <span>{feature}</span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="mt-4 text-sm text-gray-500">
+      Product features will be updated soon.
+    </p>
+  )}
+
+  <div className="my-6 border-t border-[#dce9e4]" />
+
+  <h2 className="text-lg font-bold text-[#123C3A]">
+    Ergonomics &amp; Wellbeing
+  </h2>
+
+   <div className="mt-4 space-y-4">
+    {product.wellbeingBenefits
+      ?.filter((benefit) => benefit.approved)
+      .slice(0, 2)
+      .map((benefit, index) => (
+        <div key={index} className="flex gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf4f1] text-xl">
+            🌿
+          </span>
+          <div>
+            <p className="text-xs leading-5 text-gray-600">
+              {benefit.text}
+            </p>
+          </div>
+        </div>
+      ))}
+
+    {!product.wellbeingBenefits?.some((benefit) => benefit.approved) && (
+      <p className="text-sm text-gray-500">
+        Ergonomic insights will be updated soon.
+      </p>
+    )}
+  </div>
+</aside>
+
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-4">
+        <div className="flex flex-wrap border-b border-[#dce9e4] bg-[#F5FAF9] rounded-t-2xl overflow-hidden">
+          {([
+            ["description", "Product Description"],
+            ["reviews", "Customer Reviews"],
+            ["related", "Related Products"],
+          ] as const).map(([tab, label]) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              aria-pressed={activeTab === tab}
+              className={`px-5 py-4 text-sm sm:text-base font-semibold transition ${
+                activeTab === tab
+                  ? "bg-[#123C3A] text-white"
+                  : "text-[#123C3A] hover:bg-[#e7f0ec]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      { activeTab === "description" && (
+<section className="mx-auto max-w-7xl px-4 sm:px-6 pb-8">
+        <div className="rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm sm:p-7">
+          <h2 className="text-xl font-bold text-[#123C3A]">Product Description</h2>
+          <p className="mt-3 leading-7 text-gray-600">{product.description}</p>
+        </div>
+      </section>
+)}
+
+      { activeTab === "description" && (
+<section className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
+        <div className="rounded-2xl md:rounded-3xl bg-[#123c3a] p-6 sm:p-8 text-white">
+          <p className="text-sm uppercase tracking-wider text-[#b8d8cf] font-semibold">
+            Ergonomics &amp; Wellbeing
+          </p>
+          <h2 className="mt-2 text-2xl sm:text-3xl font-bold">
+            The Science of Ergonomic Comfort
+          </h2>
+          <p className="mt-3 max-w-3xl text-sm sm:text-base leading-7 text-[#e1eeea]">
+            Thoughtful workstation adjustments can help support comfortable positioning
+            and reduce prolonged awkward postures.
+          </p>
+        </div>
+
+        {product.wellbeingBenefits?.some((benefit) => benefit.approved) ? (
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {product.wellbeingBenefits
+              .filter((benefit) => benefit.approved)
+              .map((benefit, index) => (
+                <article
+                  key={index}
+                  className="rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#edf4f1] text-xl">
+                    🌿
+                  </div>
+                  <h3 className="mt-4 font-semibold text-[#174c49]">
+                    Ergonomic Insight {index + 1}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-gray-600">
+                    {benefit.text}
+                  </p>
+                </article>
+              ))}
+          </div>
+        ) : (
+          <p className="mt-5 rounded-xl border border-[#dce9e4] bg-white p-5 text-sm text-gray-500">
+            Ergonomic insights will be updated soon.
+          </p>
+        )}
+
+        <p className="mt-4 text-xs leading-5 text-gray-500">
+          Ergonomic benefits vary by individual, product fit and workstation setup.
+          These products are not intended to diagnose, treat or cure medical conditions.
+          Regular movement and professional advice when needed are important.
+        </p>
+      </section>
+)}
+
+      {activeTab === "reviews" && (
+<section className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
         <div className="rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm sm:p-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -783,14 +932,16 @@ function ProductDetailsContent() {
           </div>
         </div>
       </section>
+)}
 
-      <footer className="bg-[#173b3a] text-white text-center py-8">
-        {relatedProducts.length > 0 && (
-          <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-            <h2 className="mb-6 text-2xl font-bold text-white sm:text-3xl">
-              You May Also Like
-            </h2>
 
+      {activeTab === "related" && (
+        <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <h2 className="mb-6 text-2xl font-bold text-[#123C3A] sm:text-3xl">
+            You May Also Like
+          </h2>
+
+          {relatedProducts.length > 0 ? (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {relatedProducts.map((item) => (
                 <Link
@@ -806,16 +957,65 @@ function ProductDetailsContent() {
                         className="h-full w-full object-contain"
                       />
                     ) : (
-                      <span className="text-gray-400">Product image unavailable</span>
+                      <span className="text-gray-400">
+                        Product image unavailable
+                      </span>
                     )}
                   </div>
 
                   <div className="p-5">
-                    <p className="mb-2 text-sm text-[#2E7770]">{item.category}</p>
-                    <h3 className="font-semibold text-gray-900">{item.name}</h3>
+                    <p className="mb-2 text-sm text-[#2E7770]">
+                      {item.category}
+                    </p>
+
+                    <h3 className="font-semibold text-gray-900">
+                      {item.name}
+                    </h3>
+
+                    {(() => {
+                      const summary = relatedReviewSummaries[item._id];
+
+                      if (!summary) {
+                        return (
+                          <p className="mt-2 text-sm text-gray-500">
+                            Loading ratings...
+                          </p>
+                        );
+                      }
+
+                      if (!summary.available) {
+                        return (
+                          <p className="mt-2 text-sm text-gray-500">
+                            Rating unavailable
+                          </p>
+                        );
+                      }
+
+                      if (summary.totalReviews === 0) {
+                        return (
+                          <p className="mt-2 text-sm text-gray-500">
+                            No reviews yet
+                          </p>
+                        );
+                      }
+
+                      return (
+                        <p className="mt-2 text-sm text-gray-600">
+                          <span className="font-semibold text-[#D99A55]">
+                            ★ {summary.averageRating.toFixed(1)}
+                          </span>
+                          <span className="ml-2">
+                            ({summary.totalReviews}{" "}
+                            {summary.totalReviews === 1 ? "review" : "reviews"})
+                          </span>
+                        </p>
+                      );
+                    })()}
+
                     <p className="mt-3 font-bold text-[#123C3A]">
                       ₹{Number(item.price).toLocaleString("en-IN")}
                     </p>
+
                     <span className="mt-4 inline-block text-sm font-medium text-[#2E7770]">
                       View Details →
                     </span>
@@ -823,14 +1023,21 @@ function ProductDetailsContent() {
                 </Link>
               ))}
             </div>
-          </section>
-        )}
+          ) : (
+            <p className="rounded-xl border border-[#dce9e4] bg-white p-6 text-center text-gray-500">
+              No related products available at the moment.
+            </p>
+          )}
+        </section>
+      )}
 
+      <footer className="bg-[#173b3a] py-8 text-center text-white">
         <p>© 2026 ErgoSpace. Designed for better workspaces.</p>
       </footer>
     </main>
   );
 }
+
 
 
 export default function ProductDetailsPage() {

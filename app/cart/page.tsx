@@ -62,6 +62,9 @@ export default function CartPage() {
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  const shipping = subtotal >= 2000 || subtotal === 0 ? 0 : 100;
+  const total = subtotal + shipping;
+
   return (
     <main className="min-h-screen bg-[#f8f9f7] text-[#173b3a]">
       <header className="sticky top-0 z-50 bg-white border-b border-gray-100">
@@ -203,12 +206,18 @@ export default function CartPage() {
 
               <div className="flex justify-between py-3 border-b border-gray-100 text-sm sm:text-base">
                 <span className="text-gray-500">Shipping</span>
-                <span className="text-green-600">Free</span>
+                <span className={shipping === 0 ? "text-green-600" : "text-gray-700"}>{shipping === 0 ? "Free" : "₹" + shipping}</span>
               </div>
+
+              {subtotal > 0 && subtotal < 2000 && (
+                <p className="pb-3 text-xs text-gray-500">
+                  Add ₹{(2000 - subtotal).toLocaleString("en-IN")} more for free shipping.
+                </p>
+              )}
 
               <div className="flex justify-between py-5 text-lg font-bold gap-3">
                 <span>Total</span>
-                <span>₹{subtotal.toLocaleString("en-IN")}</span>
+                <span>₹{total.toLocaleString("en-IN")}</span>
               </div>
 
               <Link

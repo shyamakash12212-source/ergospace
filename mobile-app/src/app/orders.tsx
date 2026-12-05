@@ -2,13 +2,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { getCustomerOrders } from '../services/api';
 
@@ -25,22 +25,25 @@ interface Order {
 }
 
 const TRACKING_STEPS = [
-  'Pending',
-  'Confirmed',
+  'Order Received',
+  'Packed',
   'Shipped',
   'Delivered',
 ];
 
 const STEP_LABELS = [
-  'Order Placed',
-  'Order Confirmed',
+  'Order Received',
+  'Packed',
   'Shipped',
   'Delivered',
 ];
 
 function OrderTimeline({ status }: { status: string }) {
-  const currentStep = TRACKING_STEPS.indexOf(status);
-
+  const currentStep =
+  status === 'Pending' ? 0 :
+  status === 'Confirmed' || status === 'Packed' ? 1 :
+  status === 'Shipped' ? 2 :
+  status === 'Delivered' ? 3 : -1;
   if (status === 'Cancelled') {
     return (
       <View style={styles.cancelledBox}>
