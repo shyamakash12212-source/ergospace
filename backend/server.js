@@ -466,6 +466,131 @@ app.patch(
   }
 );
 
+// Admin approves or rejects a customer return request
+app.patch("/api/admin/orders/:id/return", verifyAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, adminNote = "" } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid order ID." });
+    }
+
+    if (!["Approved", "Rejected"].includes(status)) {
+      return res.status(400).json({
+        message: "Return status must be Approved or Rejected.",
+      });
+    }
+
+    if (typeof adminNote !== "string" || adminNote.length > 500) {
+      return res.status(400).json({ message: "Invalid admin note." });
+    }
+
+    const order = await Order.findById(id);
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+
+    if (!order.returnRequest?.requested) {
+      return res.status(400).json({
+        message: "No return request exists for this order.",
+      });
+    }
+
+    if (order.returnRequest.status !== "Requested") {
+      return res.status(400).json({
+        message: "This return request has already been reviewed.",
+      });
+    }
+
+    order.returnRequest.status = status;
+    order.returnRequest.adminNote = adminNote.trim();
+
+    if (status === "Rejected") {
+      order.refund.status = "Not Applicable";
+      order.refund.amount = 0;
+    } else {
+      order.refund.status = "Pending";
+      order.refund.amount = order.totalAmount;
+    }
+
+    await order.save();
+
+    return res.status(200).json({
+      message: `Return request ${status.toLowerCase()} successfully.`,
+      order,
+    });
+  } catch (error) {
+    console.error("Admin return update error:", error.message);
+    return res.status(500).json({
+      message: "Unable to update return request.",
+    });
+  }
+});
+
+// Admin updates refund progress
+app.patch("/api/admin/orders/:id/refund", verifyAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, transactionReference = "" } = req.body;
+
+    const allowedRefundStatuses = [
+      "Pending",
+      "Processing",
+      "Completed",
+    ];
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid order ID." });
+    }
+
+    if (!allowedRefundStatuses.includes(status)) {
+      return res.status(400).json({
+        message: "Invalid refund status.",
+      });
+    }
+
+    if (
+      typeof transactionReference !== "string" ||
+      transactionReference.length > 150
+    ) {
+      return res.status(400).json({
+        message: "Invalid transaction reference.",
+      });
+    }
+
+    const order = await Order.findById(id);
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+
+    if (order.returnRequest?.status !== "Approved") {
+      return res.status(400).json({
+        message: "Approve the return request before updating its refund.",
+      });
+    }
+
+    order.refund.status = status;
+    order.refund.transactionReference = transactionReference.trim();
+    order.refund.completedAt =
+      status === "Completed" ? new Date() : null;
+
+    await order.save();
+
+    return res.status(200).json({
+      message: `Refund status updated to ${status}.`,
+      order,
+    });
+  } catch (error) {
+    console.error("Admin refund update error:", error.message);
+    return res.status(500).json({
+      message: "Unable to update refund status.",
+    });
+  }
+});
+
 // Customer signup
 app.post("/api/customer/signup", async (req, res) => {
   try {
@@ -1085,6 +1210,133 @@ app.delete("/api/products/:id", verifyAdmin, async (req, res) => {
 
     res.status(500).json({
       message: "Unable to delete product.",
+    });
+  }
+});
+
+
+// Customer cancels an eligible order
+app.patch("/api/customer/orders/:id/cancel", verifyCustomer, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const reason = String(req.body.reason || "").trim();
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid order ID." });
+    }
+
+    if (reason.length < 3 || reason.length > 500) {
+      return res.status(400).json({
+        message: "Cancellation reason must be between 3 and 500 characters.",
+      });
+    }
+
+    const order = await Order.findOne({
+      _id: id,
+      customerId: req.customer.id,
+    });
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+
+    if (!["Pending", "Confirmed"].includes(order.status)) {
+      return res.status(400).json({
+        message: "This order can no longer be cancelled.",
+      });
+    }
+
+    if (order.cancellation?.requested) {
+      return res.status(400).json({
+        message: "Cancellation has already been requested.",
+      });
+    }
+
+    order.status = "Cancelled";
+    order.cancellation = {
+      requested: true,
+      reason,
+      requestedAt: new Date(),
+      status: "Approved",
+      adminNote: "",
+    };
+
+    await order.save();
+
+    return res.status(200).json({
+      message: "Your order has been cancelled successfully.",
+      order,
+    });
+  } catch (error) {
+    console.error("Customer cancellation error:", error.message);
+    return res.status(500).json({
+      message: "Unable to cancel your order.",
+    });
+  }
+});
+
+// Customer requests a return for a delivered order
+app.post("/api/customer/orders/:id/return", verifyCustomer, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const reason = String(req.body.reason || "").trim();
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid order ID." });
+    }
+
+    if (reason.length < 3 || reason.length > 500) {
+      return res.status(400).json({
+        message: "Return reason must be between 3 and 500 characters.",
+      });
+    }
+
+    const order = await Order.findOne({
+      _id: id,
+      customerId: req.customer.id,
+    });
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+
+    if (order.status !== "Delivered") {
+      return res.status(400).json({
+        message: "A return can only be requested for delivered orders.",
+      });
+    }
+
+    if (order.returnRequest?.requested) {
+      return res.status(400).json({
+        message: "A return request already exists for this order.",
+      });
+    }
+
+    order.returnRequest = {
+      requested: true,
+      reason,
+      requestedAt: new Date(),
+      status: "Requested",
+      adminNote: "",
+    };
+
+    order.refund = {
+      status: "Pending",
+      amount: order.totalAmount,
+      transactionReference: "",
+      completedAt: null,
+    };
+
+    await order.save();
+
+    return res.status(201).json({
+      message: "Your return request has been submitted.",
+      order,
+    });
+  } catch (error) {
+    console.error("Customer return error:", error.message);
+    return res.status(500).json({
+      message: "Unable to submit your return request.",
     });
   }
 });
