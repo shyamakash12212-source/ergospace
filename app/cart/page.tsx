@@ -97,6 +97,12 @@ export default function CartPage() {
       </header>
 
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-12">
+        <Link
+  href="/products"
+  className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#DCE5E1] bg-white px-4 py-2 text-sm font-semibold text-[#123C3A] shadow-sm transition hover:border-[#2E7770] hover:text-[#2E7770]"
+>
+  ← Back to Products
+</Link>
         <h1 className="text-2xl sm:text-4xl font-bold mb-2">
           Your Shopping Cart
         </h1>

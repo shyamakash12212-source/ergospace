@@ -973,8 +973,9 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       description,
       image,
       images,
-      features,
+        features,
       wellbeingBenefits,
+      featured,
     } = req.body;
 
     if (
@@ -990,6 +991,11 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
     ) {
       return res.status(400).json({
         message: "Valid name, category, description and price are required.",
+      });
+    }
+        if (featured !== undefined && typeof featured !== "boolean") {
+      return res.status(400).json({
+        message: "Featured must be true or false.",
       });
     }
 
@@ -1050,6 +1056,7 @@ app.post("/api/products", verifyAdmin, async (req, res) => {
       features: Array.isArray(features)
         ? features.map((feature) => feature.trim()).filter(Boolean)
         : [],
+              featured: featured === true,
       wellbeingBenefits: Array.isArray(wellbeingBenefits)
   ? wellbeingBenefits.map((benefit) => ({
       text: benefit.text.trim(),
@@ -1182,22 +1189,30 @@ app.put("/api/products/:id", verifyAdmin, async (req, res) => {
     const updates = {};
 
     const allowedFields = [
-  "name",
-  "category",
-  "price",
-  "description",
-  "image",
-  "images",
-  "features",
-  "wellbeingBenefits",
-];
+      "name",
+      "category",
+      "price",
+      "description",
+      "image",
+      "images",
+      "features",
+      "wellbeingBenefits",
+      "featured",
+    ];
 
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
         updates[field] = req.body[field];
       }
     }
-
+    if (
+      updates.featured !== undefined &&
+      typeof updates.featured !== "boolean"
+    ) {
+      return res.status(400).json({
+        message: "Featured must be true or false.",
+      });
+    }
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({
         message: "No valid fields provided for update.",

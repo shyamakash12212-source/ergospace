@@ -11,6 +11,7 @@ type Product = {
   price: number;
   image?: string;
   features?: string[];
+  featured?: boolean;
 };
 
 const categories = [
@@ -118,9 +119,10 @@ export default function Home() {
     const keyword = search.trim().toLowerCase();
 
     return (
-      product.name?.toLowerCase().includes(keyword) ||
+      product.featured === true &&
+      (product.name?.toLowerCase().includes(keyword) ||
       product.category?.toLowerCase().includes(keyword) ||
-      product.description?.toLowerCase().includes(keyword)
+      product.description?.toLowerCase().includes(keyword))
     );
   });
 
@@ -241,7 +243,7 @@ export default function Home() {
 
 
       {/* HERO */}
-      <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
+      <section className="bg-gradient-to-br from-[#F5FAF9] via-white to-[#E7EDE9] px-4 py-14 sm:px-6 sm:py-20 md:px-10 md:py-24">
         <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-2 md:gap-12">
           <div>
             <span className="inline-flex rounded-full bg-[#edf4f1] px-4 py-2 text-xs font-semibold tracking-wide text-[#174c49]">
@@ -282,7 +284,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex min-h-[260px] items-center justify-center rounded-[1.75rem] bg-[#edf4f1] p-6 sm:min-h-[340px] sm:p-8 md:min-h-[440px]">
+          <div className="flex min-h-[260px] items-center justify-center rounded-[1.75rem] border border-[#dce9e4] bg-gradient-to-br from-white to-[#E7EDE9] p-6 shadow-lg shadow-[#123C3A]/5 sm:min-h-[340px] sm:p-8 md:min-h-[440px]">
             <div className="text-center">
               <div className="text-7xl sm:text-8xl md:text-9xl">🪑</div>
               <p className="mt-4 text-xs font-semibold tracking-wide text-[#174c49] sm:mt-5 sm:text-sm">
@@ -322,7 +324,7 @@ export default function Home() {
               <a
                 key={category.name}
                 href={`/products?category=${encodeURIComponent(category.name)}`}
-                className="group rounded-2xl border border-gray-100 bg-white p-4 text-center shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:p-6"
+                className="group rounded-3xl border border-[#E7EDE9] bg-white p-5 text-center shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-lg hover:shadow-[#123C3A]/10 sm:p-6"
               >
                 <div className="text-3xl transition group-hover:scale-110 sm:text-4xl">
                   {category.icon}
@@ -419,7 +421,7 @@ export default function Home() {
               {filteredProducts.slice(0, 8).map((product) => (
                 <article
                   key={product._id}
-                  className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                  className="overflow-hidden rounded-3xl border border-[#E7EDE9] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-xl hover:shadow-[#123C3A]/10"
                 >
                   <a
                     href={`/products/${product._id}`}
@@ -485,7 +487,7 @@ export default function Home() {
       </section>
 
       {/* WHY ERGOSPACE */}
-      <section className="bg-[#174c49] px-4 py-12 text-white sm:px-6 sm:py-16 md:px-10">
+      <section className="bg-gradient-to-br from-[#123C3A] to-[#205B55] px-4 py-14 text-white sm:px-6 sm:py-16 md:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#e9a15b] sm:text-sm">
@@ -519,7 +521,7 @@ export default function Home() {
                 text: "Create a workspace that supports your productivity.",
               },
             ].map((item) => (
-              <div key={item.title} className="text-center">
+              <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center transition duration-300 hover:bg-white/10 sm:p-6">
                 <div className="text-3xl sm:text-4xl">{item.icon}</div>
                 <h3 className="mt-3 text-sm font-bold sm:mt-4 sm:text-lg">
                   {item.title}

@@ -20,7 +20,8 @@ type Product = {
   price: number;
   image?: string;
   images?: string[];
-  features?: string[];
+   features?: string[];
+  featured?: boolean;
   wellbeingBenefits?: WellbeingBenefit[];
 };
 type ProductReview = {
@@ -647,12 +648,17 @@ function ProductDetailsContent() {
 
 
 <aside className="min-w-0 rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm sm:p-6">
-  <h2 className="text-xl font-bold text-[#123C3A]">Key Features</h2>
+  <h2 className="text-xl font-bold text-[#123C3A]">
+    Key Features
+  </h2>
 
   {product.features && product.features.length > 0 ? (
     <ul className="mt-4 space-y-4">
       {product.features.map((feature, index) => (
-        <li key={index} className="flex gap-3 text-sm leading-6 text-gray-600">
+        <li
+          key={index}
+          className="flex gap-3 text-sm leading-6 text-gray-600"
+        >
           <span className="font-bold text-[#2E7770]">✓</span>
           <span>{feature}</span>
         </li>
@@ -664,35 +670,35 @@ function ProductDetailsContent() {
     </p>
   )}
 
-  <div className="my-6 border-t border-[#dce9e4]" />
+  {product.featured === true &&
+    product.wellbeingBenefits?.some((benefit) => benefit.approved) && (
+      <>
+        <div className="my-6 border-t border-[#dce9e4]" />
 
-  <h2 className="text-lg font-bold text-[#123C3A]">
-    Ergonomics &amp; Wellbeing
-  </h2>
+        <h2 className="text-lg font-bold text-[#123C3A]">
+          Ergonomics &amp; Wellbeing
+        </h2>
 
-   <div className="mt-4 space-y-4">
-    {product.wellbeingBenefits
-      ?.filter((benefit) => benefit.approved)
-      .slice(0, 2)
-      .map((benefit, index) => (
-        <div key={index} className="flex gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf4f1] text-xl">
-            🌿
-          </span>
-          <div>
-            <p className="text-xs leading-5 text-gray-600">
-              {benefit.text}
-            </p>
-          </div>
+        <div className="mt-4 space-y-4">
+          {product.wellbeingBenefits
+            .filter((benefit) => benefit.approved)
+            .slice(0, 2)
+            .map((benefit, index) => (
+              <div key={index} className="flex gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf4f1] text-xl">
+                  🌿
+                </span>
+
+                <div>
+                  <p className="text-xs leading-5 text-gray-600">
+                    {benefit.text}
+                  </p>
+                </div>
+              </div>
+            ))}
         </div>
-      ))}
-
-    {!product.wellbeingBenefits?.some((benefit) => benefit.approved) && (
-      <p className="text-sm text-gray-500">
-        Ergonomic insights will be updated soon.
-      </p>
+      </>
     )}
-  </div>
 </aside>
 
         </div>
@@ -731,7 +737,9 @@ function ProductDetailsContent() {
       </section>
 )}
 
-      { activeTab === "description" && (
+      {activeTab === "description" &&
+        product.featured === true &&
+        product.wellbeingBenefits?.some((benefit) => benefit.approved) && (
 <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
         <div className="rounded-2xl md:rounded-3xl bg-[#123c3a] p-6 sm:p-8 text-white">
           <p className="text-sm uppercase tracking-wider text-[#b8d8cf] font-semibold">
@@ -781,7 +789,7 @@ function ProductDetailsContent() {
       </section>
 )}
 
-      {activeTab === "reviews" && (
+     {activeTab === "reviews" && (
 <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
         <div className="rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm sm:p-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

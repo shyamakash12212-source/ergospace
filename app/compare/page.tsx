@@ -118,6 +118,7 @@ export default function ComparePage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+        <a href="/products" className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#DCE5E1] bg-white px-4 py-2 text-sm font-semibold text-[#123C3A] shadow-sm transition hover:border-[#2E7770] hover:text-[#2E7770]">← Back to Products</a>
         {/* Page heading */}
         <section className="mb-8 text-center sm:mb-10">
           <span className="inline-block rounded-full bg-[#E7EDE9] px-4 py-1.5 text-xs font-semibold tracking-wide text-[#2E7770]">

@@ -28,6 +28,7 @@ interface Product {
   image?: string;
   images?: string[];
   features?: string[];
+  featured?: boolean;
   wellbeingBenefits?: WellbeingBenefit[];
 }
 
@@ -54,7 +55,7 @@ export default function AdminDashboard() {
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [wellbeingBenefits, setWellbeingBenefits] = useState<WellbeingBenefit[]>([]);
-  const [generatingBenefits, setGeneratingBenefits] = useState(false);
+  const [featured, setFeatured] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -131,84 +132,6 @@ export default function AdminDashboard() {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   }
-  function generateWellbeingBenefits() {
-  setGeneratingBenefits(true);
-  setError("");
-
-  const text = [
-    form.name,
-    form.category,
-    form.description,
-    form.features,
-  ]
-    .join(" ")
-    .toLowerCase();
-
-  const suggestions: WellbeingBenefit[] = [];
-
-    if (
-    (text.includes("laptop") &&
-      (text.includes("stand") ||
-        text.includes("riser") ||
-        text.includes("holder"))) ||
-    text.includes("adjustable height") ||
-    text.includes("height adjustable") ||
-    text.includes("screen riser")
-  ) {
-    suggestions.push({
-      text: "An adjustable laptop stand can help position the screen closer to eye level, supporting a more comfortable viewing posture.",
-      generatedBy: "rule",
-      approved: false,
-    });
-  }
-
-  if (
-    text.includes("wrist") ||
-    text.includes("mouse pad") ||
-    text.includes("wrist support")
-  ) {
-    suggestions.push({
-      text: "A wrist-support surface may provide cushioning during computer use. Keep your wrists relaxed and avoid prolonged pressure.",
-      generatedBy: "rule",
-      approved: false,
-    });
-  }
-
-  if (
-    text.includes("ergonomic chair") ||
-    text.includes("office chair") ||
-    text.includes("lumbar")
-  ) {
-    suggestions.push({
-      text: "A chair with suitable back support can help users maintain a more supported sitting posture.",
-      generatedBy: "rule",
-      approved: false,
-    });
-  }
-
-  if (
-    text.includes("footrest") ||
-    text.includes("foot rest")
-  ) {
-    suggestions.push({
-      text: "A footrest can help support the feet when the chair height makes it difficult to rest them comfortably on the floor.",
-      generatedBy: "rule",
-      approved: false,
-    });
-  }
-
-  if (suggestions.length === 0) {
-    setError(
-      "No matching suggestions found. Add relevant product features or ergonomic keywords and try again."
-    );
-  } else {
-    setWellbeingBenefits(suggestions);
-    setMessage(`${suggestions.length} suggestions generated. Review them before approval.`);
-  }
-
-  setGeneratingBenefits(false);
-}
-
   function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
 
@@ -318,6 +241,7 @@ export default function AdminDashboard() {
   description: form.description.trim(),
   image: galleryImages[0] || "",
   images: galleryImages,
+  featured: featured,
   features: form.features
     .split("\n")
     .map((feature) => feature.trim())
@@ -372,6 +296,7 @@ export default function AdminDashboard() {
       features: product.features?.join("\n") || "",
     });
     setWellbeingBenefits(product.wellbeingBenefits || []);
+    setFeatured(product.featured === true);
     setSelectedImages([]);
     setExistingImages(
       product.images?.length
@@ -421,6 +346,7 @@ export default function AdminDashboard() {
     setEditingId(null);
     setForm(emptyForm);
     setWellbeingBenefits([]);
+    setFeatured(false);
     setSelectedImages([]);
     setExistingImages([]);
     setPreviews([]);
@@ -673,24 +599,50 @@ export default function AdminDashboard() {
                 Enter each feature on a separate line.
               </p>
             </div>
+                        <div className="md:col-span-2 rounded-xl border border-[#DCE5E1] bg-white p-4">
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="h-5 w-5 accent-[#2E7770]"
+                />
+                <span>
+                  <span className="block text-sm font-bold text-[#123C3A]">
+                    Featured / Handpicked Product
+                  </span>
+                  <span className="mt-1 block text-xs text-gray-500">
+                    Display this product in the homepage Handpicked Products section.
+                  </span>
+                </span>
+              </label>
+            </div>
             <div className="md:col-span-2 rounded-2xl border border-[#DCE5E1] bg-[#F5FAF9] p-5">
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div>
       <h3 className="font-bold text-[#123C3A]">
-        Ergonomic Insight Generator
+        Ergonomics & Wellbeing
       </h3>
       <p className="mt-1 text-xs text-gray-500">
-        Rule-based suggestions. Review and approve before publishing.
+        Manually add product-specific ergonomic information. Approve entries before customer display.
       </p>
     </div>
 
     <button
       type="button"
-      onClick={generateWellbeingBenefits}
-      disabled={generatingBenefits || !form.name.trim() || !form.category.trim()}
-      className="rounded-xl bg-[#2E7770] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#205B55] disabled:opacity-50"
+      onClick={() =>
+        setWellbeingBenefits((previous) => [
+          ...previous,
+          {
+            text: "",
+            generatedBy: "admin",
+            approved: false,
+          },
+        ])
+      }
+      className="rounded-xl bg-[#2E7770] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#205B55]"
     >
-      {generatingBenefits ? "Generating..." : "Generate Suggestions"}
+      + Add Wellbeing Point
     </button>
   </div>
 
