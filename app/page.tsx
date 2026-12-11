@@ -10,8 +10,11 @@ type Product = {
   description: string;
   price: number;
   image?: string;
+  images?: string[];
   features?: string[];
   featured?: boolean;
+  averageRating?: number;
+  totalReviews?: number;
 };
 
 const categories = [
@@ -19,6 +22,7 @@ const categories = [
   { name: "Ergonomic Chairs", icon: "🪑" },
   { name: "Desk Accessories", icon: "🖥️" },
   { name: "Mouse & Wrist Support", icon: "🖱️" },
+  { name: "Monitor Risers", icon: "🖥️" },
 ];
 
 const API_URL = "https://ergospace-backend.onrender.com/api/products";
@@ -29,7 +33,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cartCount, setCartCount] = useState(0);
+  const [cartMessage, setCartMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [heroIndex, setHeroIndex] = useState(0);
   const [customerName, setCustomerName] = useState("");
 
   const handleLogout = () => {
@@ -69,7 +77,33 @@ export default function Home() {
       if (!response.ok) throw new Error("Unable to load products.");
 
       const data: Product[] = await response.json();
-      setProducts(Array.isArray(data) ? data : []);
+      const productList = Array.isArray(data) ? data : [];
+
+      const productsWithReviews = await Promise.all(
+        productList.map(async (product) => {
+          if (!product.featured) return product;
+
+          try {
+            const reviewsResponse = await fetch(
+              `${API_URL}/${product._id}/reviews`
+            );
+
+            if (!reviewsResponse.ok) return product;
+
+            const reviewData = await reviewsResponse.json();
+
+            return {
+              ...product,
+              averageRating: Number(reviewData.averageRating) || 0,
+              totalReviews: Number(reviewData.totalReviews) || 0,
+            };
+          } catch {
+            return product;
+          }
+        })
+      );
+
+      setProducts(productsWithReviews);
     } catch {
       setError("Products could not be loaded. Please try again.");
     } finally {
@@ -115,6 +149,72 @@ export default function Home() {
     fetchProducts();
   }, []);
 
+  useEffect(() => {
+    if (heroProducts.length <= 1) return;
+
+    const interval = window.setInterval(() => {
+      setHeroIndex((current) => (current + 1) % heroProducts.length);
+    }, 4000);
+
+    return () => window.clearInterval(interval);
+  }, [products]);
+
+  const addToCart = (product: Product) => {
+    try {
+      const savedCart = localStorage.getItem("ergospace-cart");
+      const cart = savedCart ? JSON.parse(savedCart) : [];
+
+      if (!Array.isArray(cart)) {
+        throw new Error("Invalid saved cart");
+      }
+
+      const existingItem = cart.find(
+        (item: { _id: string }) => item._id === product._id
+      );
+
+      if (existingItem) {
+        const currentQuantity = Math.max(
+          1,
+          Number(existingItem.quantity) || 1
+        );
+
+        if (currentQuantity >= 99) {
+          setCartMessage("Maximum quantity of 99 reached.");
+          window.setTimeout(() => setCartMessage(""), 3000);
+          return;
+        }
+      }
+
+      const updatedCart = existingItem
+        ? cart.map((item: Product & { quantity: number }) =>
+            item._id === product._id
+              ? {
+                  ...item,
+                  quantity: Math.min(
+                    99,
+                    Math.max(1, Number(item.quantity) || 1) + 1
+                  ),
+                }
+              : item
+          )
+        : [...cart, { ...product, quantity: 1 }];
+
+      localStorage.setItem("ergospace-cart", JSON.stringify(updatedCart));
+      window.dispatchEvent(new Event("cartUpdated"));
+      updateCartCount();
+
+      setCartMessage(`${product.name} added to cart!`);
+      window.setTimeout(() => setCartMessage(""), 3000);
+    } catch {
+      setCartMessage("Unable to add this product. Please try again.");
+      window.setTimeout(() => setCartMessage(""), 3000);
+    }
+  };
+
+  const heroProducts = products
+    .filter((product) => Boolean(product.image || product.images?.length))
+    .slice(0, 4);
+
   const filteredProducts = products.filter((product) => {
     const keyword = search.trim().toLowerCase();
 
@@ -126,28 +226,62 @@ export default function Home() {
     );
   });
 
+  const visibleFeaturedProducts = filteredProducts.length
+    ? Array.from(
+        { length: Math.min(4, filteredProducts.length) },
+        (_, index) =>
+          filteredProducts[(featuredIndex + index) % filteredProducts.length]
+      )
+    : [];
+
+  useEffect(() => {
+    setFeaturedIndex(0);
+  }, [search]);
+
+  useEffect(() => {
+    if (filteredProducts.length <= 4) return;
+
+    const interval = setInterval(() => {
+      setFeaturedIndex((current) => (current + 1) % filteredProducts.length);
+    }, 4500);
+
+    return () => clearInterval(interval);
+  }, [filteredProducts.length]);
+
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#f8f9f7] text-[#173b3a]">
+      {/* TOP ANNOUNCEMENT BAR */}
+      <div className="bg-[#123C3A] px-4 py-2 text-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[10px] font-medium sm:text-xs">
+          <span>🚚 Free Shipping on Orders Above ₹2000</span>
+          <span>🛡️ 30-Day Money-Back Guarantee</span>
+          <a href="/contact" className="transition hover:text-[#F3BD7D]">
+            🎧 24/7 Customer Support
+          </a>
+        </div>
+      </div>
+
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-[#e7ede9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 md:px-10">
-          <a href="/" aria-label="ErgoSpace Home" className="inline-flex items-center">
+          <a href="/" aria-label="ErgoSpace Home" className="inline-flex shrink-0 items-center gap-2">
             <img
               src="/ergospace-logo.webp"
               alt="ErgoSpace"
-              className="h-12 w-12 object-contain sm:h-14 sm:w-14"
+              className="h-11 w-11 object-contain sm:h-12 sm:w-12"
             />
+            <span className="hidden min-[400px]:block">
+              <span className="block text-lg font-bold leading-tight tracking-tight text-[#123C3A]">ErgoSpace</span>
+              <span className="block text-[9px] font-medium tracking-wide text-[#6B817B]">WORK BETTER. FEEL BETTER.</span>
+            </span>
           </a>
 
           {/* Desktop Navigation */}
-          <nav className="hidden items-center gap-7 text-sm font-medium md:flex">
+          <nav className="hidden items-center gap-4 text-xs font-semibold lg:flex xl:gap-5 xl:text-sm">
             <a href="/" className="text-[#174c49]">Home</a>
-            <a href="/products" className="transition hover:text-[#e9a15b]">
-  Products
-</a>
-            <a href="/compare" className="transition hover:text-[#e9a15b]">Compare</a>
-            <a href="/my-orders" className="transition hover:text-[#e9a15b]">My Orders</a>
+            <a href="/products" className="transition hover:text-[#e9a15b]">Products</a>
             <a href="/about" className="transition hover:text-[#e9a15b]">About</a>
+            <a href="/contact" className="transition hover:text-[#e9a15b]">Contact</a>
           </nav>
 
           <div className="flex items-center gap-3 sm:gap-4">
@@ -162,6 +296,37 @@ export default function Home() {
                 </span>
               )}
             </a>
+
+            <div className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => setAccountOpen(!accountOpen)}
+                aria-expanded={accountOpen}
+                className="rounded-full border border-[#DCE9E4] px-4 py-2 text-sm font-semibold text-[#123C3A] transition hover:bg-[#F5FAF9]"
+              >
+                Account <span className="ml-1">⌄</span>
+              </button>
+
+              {accountOpen && (
+                <div className="absolute right-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-2xl border border-[#E7EDE9] bg-white p-2 shadow-xl">
+                  {[
+                    [customerName ? "My Account & Orders" : "Login", customerName ? "/my-orders" : "/login"],
+                    ...(!customerName ? [["Sign Up", "/signup"]] : []),
+                    ["About ErgoSpace", "/about"],
+                    ["Shopping Cart", "/cart"],
+                  ].map(([label, href]) => (
+                    <a
+                      key={label}
+                      href={href}
+                      onClick={() => setAccountOpen(false)}
+                      className="block rounded-xl px-4 py-3 text-sm text-[#173B3A] transition hover:bg-[#F5FAF9] hover:text-[#2E7770]"
+                    >
+                      {label}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {customerName ? (
               <>
@@ -208,9 +373,9 @@ export default function Home() {
               {[
                 ["Home", "/"],
                 ["Products", "/products"],
-                ["Compare", "/compare"],
-                ["My Orders", "/my-orders"],
                 ["About", "/about"],
+                ["Contact", "/contact"],
+                ["Account", customerName ? "/my-orders" : "/login"],
                 ...(customerName
                   ? [[`Hi, ${customerName}!`, "/my-orders"]]
                   : [["Login", "/login"], ["Sign Up", "/signup"]]),
@@ -241,13 +406,25 @@ export default function Home() {
         )}
       </header>
 
+      {cartMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 top-24 z-[60] max-w-[calc(100%-2rem)] rounded-2xl bg-[#123C3A] px-5 py-3 text-sm font-semibold text-white shadow-xl"
+        >
+          {cartMessage}
+          <a href="/cart" className="ml-3 text-[#F3BD7D] underline">
+            View Cart
+          </a>
+        </div>
+      )}
 
       {/* HERO */}
-      <section className="bg-gradient-to-br from-[#F5FAF9] via-white to-[#E7EDE9] px-4 py-14 sm:px-6 sm:py-20 md:px-10 md:py-24">
+      <section className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_18%_15%,rgba(46,119,112,0.14),transparent_42%),linear-gradient(120deg,#F5FAF9_0%,#EAF5F0_52%,#F8F9F7_100%)] px-4 py-8 sm:px-6 sm:py-10 md:px-10 md:py-12">
         <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-2 md:gap-12">
           <div>
             <span className="inline-flex rounded-full bg-[#edf4f1] px-4 py-2 text-xs font-semibold tracking-wide text-[#174c49]">
-              YOUR COMFORT, OUR PRIORITY
+              YOUR ERGONOMIC PARTNER
             </span>
 
             <h1 className="mt-5 text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl md:text-6xl">
@@ -257,8 +434,8 @@ export default function Home() {
             </h1>
 
             <p className="mt-5 max-w-lg text-sm leading-7 text-gray-600 sm:text-base">
-              Create a workspace that works for you. Discover thoughtfully
-              selected ergonomic accessories for comfort, focus and productivity.
+              Discover thoughtfully selected ergonomic desk accessories
+              designed to support a more comfortable, organised and productive workspace.
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
@@ -270,30 +447,108 @@ export default function Home() {
               </a>
 
               <a
-                href="/compare"
+                href="/about"
                 className="inline-flex items-center justify-center rounded-full border border-[#174c49] px-7 py-3.5 text-sm font-semibold text-[#174c49] transition hover:bg-[#edf4f1] sm:text-base"
               >
-                Compare Products
+                Learn More
               </a>
             </div>
 
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-xs font-medium text-gray-500 sm:text-sm">
-              <span>✓ Workspace essentials</span>
-              <span>✓ Product comparison</span>
-              <span>✓ Easy shopping</span>
+              <span>✓ Thoughtfully selected products</span>
+              <span>✓ Easy and secure shopping</span>
+              <span>✓ Customer support</span>
             </div>
           </div>
 
-          <div className="flex min-h-[260px] items-center justify-center rounded-[1.75rem] border border-[#dce9e4] bg-gradient-to-br from-white to-[#E7EDE9] p-6 shadow-lg shadow-[#123C3A]/5 sm:min-h-[340px] sm:p-8 md:min-h-[440px]">
-            <div className="text-center">
-              <div className="text-7xl sm:text-8xl md:text-9xl">🪑</div>
-              <p className="mt-4 text-xs font-semibold tracking-wide text-[#174c49] sm:mt-5 sm:text-sm">
-                DESIGN YOUR COMFORTABLE WORKSPACE
-              </p>
-              <p className="mt-2 text-xs text-gray-500 sm:text-sm">
-                Small changes. Better workdays.
-              </p>
-            </div>
+          <div className="hero-visual relative flex min-h-[260px] items-center justify-center overflow-hidden bg-[#EAF5F0] p-2 sm:min-h-[300px] sm:p-3 md:min-h-[340px]">
+            <div className="hero-orb hero-orb-one" />
+            <div className="hero-orb hero-orb-two" />
+
+            {heroProducts.length > 0 ? (
+              <div className="relative z-10 flex h-full w-full flex-col items-center justify-center text-center">
+                {(() => {
+                  const product = heroProducts[heroIndex % heroProducts.length];
+                  const image = product.image || product.images?.[0] || "";
+                  const keepWhiteBackground =
+                    /mouse/i.test(product.name) || /mouse/i.test(product.category);
+
+                  return (
+                    <>
+                      <div key={product._id} className="hero-product-image-wrap flex h-[180px] w-full items-center justify-center sm:h-[220px] md:h-[250px]">
+                        <img
+                          key={product._id}
+                          src={image}
+                          alt={product.name}
+                          className={`hero-product-image h-full w-full object-contain ${keepWhiteBackground ? "" : "mix-blend-multiply"}`}
+                        />
+                      </div>
+
+                      <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#2E7770]">
+                        {product.category}
+                      </p>
+                      <h2 className="mt-1 text-lg font-bold text-[#123C3A] sm:text-xl">
+                        {product.name}
+                      </h2>
+                      <a
+                        href={`/products/${product._id}`}
+                        className="mt-3 inline-flex rounded-full bg-[#174c49] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#103b39]"
+                      >
+                        View Product →
+                      </a>
+                    </>
+                  );
+                })()}
+
+                {heroProducts.length > 1 && (
+                  <>
+                    <div className="absolute left-1 top-1/2 flex -translate-y-1/2 items-center sm:left-2">
+                      <button
+                        type="button"
+                        aria-label="Previous hero product"
+                        onClick={() => setHeroIndex((current) => (current - 1 + heroProducts.length) % heroProducts.length)}
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE9E4] bg-white/90 text-lg shadow-md transition hover:bg-[#edf4f1] sm:h-11 sm:w-11"
+                      >
+                        ←
+                      </button>
+                    </div>
+
+                    <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center sm:right-2">
+                      <button
+                        type="button"
+                        aria-label="Next hero product"
+                        onClick={() => setHeroIndex((current) => (current + 1) % heroProducts.length)}
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE9E4] bg-white/90 text-lg shadow-md transition hover:bg-[#edf4f1] sm:h-11 sm:w-11"
+                      >
+                        →
+                      </button>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-center gap-2">
+                      {heroProducts.map((product, index) => (
+                        <button
+                          key={product._id}
+                          type="button"
+                          aria-label={`Show hero product ${index + 1}`}
+                          aria-current={heroIndex === index ? "true" : undefined}
+                          onClick={() => setHeroIndex(index)}
+                          className={`h-2.5 rounded-full transition-all ${heroIndex === index ? "w-7 bg-[#174c49]" : "w-2.5 bg-[#b8cbc4] hover:bg-[#2E7770]"}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="relative z-10 text-center">
+                <p className="text-sm font-semibold text-[#174c49]">
+                  Discover your comfortable workspace
+                </p>
+                <p className="mt-2 text-xs text-gray-500">
+                  Product images will appear here when available.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -356,21 +611,37 @@ export default function Home() {
             </p>
           </div>
 
-          {/* SEARCH */}
-          <div className="mx-auto mt-7 max-w-xl">
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                🔎
+          {!loading && !error && filteredProducts.length > 4 && (
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                aria-label="Previous featured products"
+                onClick={() =>
+                  setFeaturedIndex((current) =>
+                    (current - 1 + filteredProducts.length) % filteredProducts.length
+                  )
+                }
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#DCE9E4] bg-white text-lg text-[#123C3A] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#F5FAF9]"
+              >
+                ←
+              </button>
+              <span className="text-xs font-medium text-gray-500">
+                Explore featured products
               </span>
-              <input
-                type="search"
-                placeholder="Search products or categories..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="w-full rounded-full border border-gray-200 bg-white py-3.5 pl-11 pr-5 text-sm outline-none transition focus:border-[#174c49] focus:ring-2 focus:ring-[#174c49]/10 sm:py-4 sm:text-base"
-              />
+              <button
+                type="button"
+                aria-label="Next featured products"
+                onClick={() =>
+                  setFeaturedIndex((current) =>
+                    (current + 1) % filteredProducts.length
+                  )
+                }
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#DCE9E4] bg-white text-lg text-[#123C3A] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#F5FAF9]"
+              >
+                →
+              </button>
             </div>
-          </div>
+          )}
 
           {loading ? (
             <div className="mt-12 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
@@ -418,10 +689,10 @@ export default function Home() {
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
-              {filteredProducts.slice(0, 8).map((product) => (
+              {visibleFeaturedProducts.map((product) => (
                 <article
-                  key={product._id}
-                  className="overflow-hidden rounded-3xl border border-[#E7EDE9] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-xl hover:shadow-[#123C3A]/10"
+                  key={`${product._id}-${featuredIndex}`}
+                  className="featured-product-card overflow-hidden rounded-3xl border border-[#E7EDE9] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-xl hover:shadow-[#123C3A]/10"
                 >
                   <a
                     href={`/products/${product._id}`}
@@ -434,7 +705,7 @@ export default function Home() {
                           src={product.image}
                           alt={product.name}
                           loading="lazy"
-                          className="h-full w-full object-contain"
+                          className="featured-product-image h-full w-full object-contain"
                         />
                       ) : (
                         <span className="text-5xl sm:text-6xl">🖥️</span>
@@ -457,17 +728,49 @@ export default function Home() {
                       {product.description}
                     </p>
 
-                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-sm font-bold text-[#174c49] sm:text-base">
-                        ₹{product.price.toLocaleString("en-IN")}
-                      </span>
+                    {product.totalReviews !== undefined &&
+                      product.totalReviews > 0 && (
+                        <div
+                          className="mt-3 flex flex-wrap items-center gap-1.5 text-xs"
+                          aria-label={`${product.averageRating?.toFixed(1)} out of 5 from ${product.totalReviews} reviews`}
+                        >
+                          <span className="tracking-wide text-[#D99A55]">
+                            {Array.from({ length: 5 }, (_, index) =>
+                              index < Math.round(product.averageRating || 0)
+                                ? "★"
+                                : "☆"
+                            ).join("")}
+                          </span>
+                          <span className="font-semibold text-[#123C3A]">
+                            {product.averageRating?.toFixed(1)}
+                          </span>
+                          <span className="text-gray-500">
+                            ({product.totalReviews} reviews)
+                          </span>
+                        </div>
+                      )}
 
-                      <a
-                        href={`/products/${product._id}`}
-                        className="inline-flex items-center justify-center rounded-full bg-[#174c49] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#103b39] sm:px-4"
-                      >
-                        View Product
-                      </a>
+                    <div className="mt-4">
+                      <p className="text-base font-bold text-[#174c49] sm:text-lg">
+                        ₹{product.price.toLocaleString("en-IN")}
+                      </p>
+
+                      <div className="mt-3 grid grid-cols-1 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => addToCart(product)}
+                          className="inline-flex w-full items-center justify-center rounded-full bg-[#174c49] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#103b39] focus:outline-none focus:ring-2 focus:ring-[#2E7770] focus:ring-offset-2 sm:text-sm"
+                        >
+                          🛒 Add to Cart
+                        </button>
+
+                        <a
+                          href={`/products/${product._id}`}
+                          className="inline-flex w-full items-center justify-center rounded-full border border-[#174c49] px-3 py-2.5 text-xs font-semibold text-[#174c49] transition hover:bg-[#edf4f1] sm:text-sm"
+                        >
+                          View Product
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -487,48 +790,24 @@ export default function Home() {
       </section>
 
       {/* WHY ERGOSPACE */}
-      <section className="bg-gradient-to-br from-[#123C3A] to-[#205B55] px-4 py-14 text-white sm:px-6 sm:py-16 md:px-10">
-        <div className="mx-auto max-w-7xl">
-          <div className="text-center">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#e9a15b] sm:text-sm">
-              Why ErgoSpace
-            </p>
-            <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
-              Comfort Meets Productivity
-            </h2>
+      <section className="bg-gradient-to-r from-[#123C3A] to-[#205B55] px-4 py-9 text-white sm:px-6 sm:py-11 md:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-8 lg:flex-row lg:items-center lg:gap-10">
+          <div className="shrink-0 text-center lg:w-56 lg:text-left">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#F3BD7D]">Why ErgoSpace</p>
+            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Why Choose Us?</h2>
+            <p className="mt-2 text-xs leading-5 text-teal-100">Better essentials for your everyday workspace.</p>
           </div>
-
-          <div className="mt-9 grid grid-cols-2 gap-6 sm:mt-12 sm:gap-8 lg:grid-cols-4">
+          <div className="grid flex-1 grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-4 sm:gap-5">
             {[
-              {
-                icon: "🌿",
-                title: "Comfort Focused",
-                text: "Discover products designed with everyday comfort in mind.",
-              },
-              {
-                icon: "✨",
-                title: "Thoughtfully Selected",
-                text: "Explore useful accessories for your daily workspace.",
-              },
-              {
-                icon: "🔎",
-                title: "Easy Comparison",
-                text: "Compare products and their features in one place.",
-              },
-              {
-                icon: "💻",
-                title: "Work Smarter",
-                text: "Create a workspace that supports your productivity.",
-              },
+              { icon: "🌿", title: "Comfort Focused", text: "Everyday workspace comfort." },
+              { icon: "✨", title: "Quality Selection", text: "Thoughtfully selected essentials." },
+              { icon: "🔎", title: "Easy Comparison", text: "Compare products with ease." },
+              { icon: "💻", title: "Work Smarter", text: "Build a productive workspace." },
             ].map((item) => (
-              <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center transition duration-300 hover:bg-white/10 sm:p-6">
-                <div className="text-3xl sm:text-4xl">{item.icon}</div>
-                <h3 className="mt-3 text-sm font-bold sm:mt-4 sm:text-lg">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-xs leading-5 text-teal-100 sm:mt-3 sm:text-sm sm:leading-6">
-                  {item.text}
-                </p>
+              <div key={item.title} className="text-center">
+                <div className="text-3xl">{item.icon}</div>
+                <h3 className="mt-2 text-sm font-bold">{item.title}</h3>
+                <p className="mt-1 text-xs leading-5 text-teal-100">{item.text}</p>
               </div>
             ))}
           </div>

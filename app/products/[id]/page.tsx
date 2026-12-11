@@ -728,7 +728,9 @@ function ProductDetailsContent() {
         </div>
       </section>
 
-      { activeTab === "description" && (
+     {activeTab === "description" &&
+  product.featured === true &&
+  product.wellbeingBenefits?.some((benefit) => benefit.approved) && (
 <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-8">
         <div className="rounded-2xl border border-[#dce9e4] bg-white p-5 shadow-sm sm:p-7">
           <h2 className="text-xl font-bold text-[#123C3A]">Product Description</h2>
@@ -737,9 +739,7 @@ function ProductDetailsContent() {
       </section>
 )}
 
-      {activeTab === "description" &&
-        product.featured === true &&
-        product.wellbeingBenefits?.some((benefit) => benefit.approved) && (
+      { activeTab === "description" && (
 <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
         <div className="rounded-2xl md:rounded-3xl bg-[#123c3a] p-6 sm:p-8 text-white">
           <p className="text-sm uppercase tracking-wider text-[#b8d8cf] font-semibold">

@@ -34,3 +34,155 @@ input {
 img {
   max-width: 100%;
 }
+
+/* ErgoSpace homepage motion */
+.hero-visual {
+  isolation: auto;
+}
+
+.hero-orb {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border-radius: 9999px;
+  filter: blur(2px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.hero-orb-one {
+  top: -55px;
+  right: -35px;
+  background: radial-gradient(circle, rgba(217,154,85,0.22), transparent 70%);
+  animation: orbDrift 8s ease-in-out infinite alternate;
+}
+
+.hero-orb-two {
+  bottom: -70px;
+  left: -45px;
+  background: radial-gradient(circle, rgba(46,119,112,0.2), transparent 70%);
+  animation: orbDrift 9s ease-in-out infinite alternate-reverse;
+}
+
+.hero-chair {
+  transform-origin: center bottom;
+  animation: chairFloat 3.8s ease-in-out infinite;
+}
+
+.hero-caption {
+  animation: captionGlow 3s ease-in-out infinite;
+}
+
+.category-card {
+  transform: translateZ(0);
+}
+
+.category-icon {
+  display: inline-block;
+  transition: transform 300ms ease;
+}
+
+.category-card:hover .category-icon {
+  transform: translateY(-5px) scale(1.13) rotate(-3deg);
+}
+
+.featured-product-card {
+  animation: productSlideIn 650ms cubic-bezier(.22,.75,.25,1) both;
+}
+
+.featured-product-card:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.featured-product-card:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.featured-product-card:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+.featured-product-image {
+  transition: transform 500ms cubic-bezier(.2,.7,.2,1);
+}
+
+.featured-product-card:hover .featured-product-image {
+  transform: scale(1.055);
+}
+
+@keyframes chairFloat {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-12px) rotate(1deg); }
+}
+
+@keyframes orbDrift {
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to { transform: translate3d(18px, -12px, 0) scale(1.12); }
+}
+
+@keyframes captionGlow {
+  0%, 100% { box-shadow: 0 0 0 rgba(46,119,112,0); }
+  50% { box-shadow: 0 5px 22px rgba(46,119,112,0.12); }
+}
+
+@keyframes productSlideIn {
+  from {
+    opacity: 0.35;
+    transform: translateX(34px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-chair,
+  .hero-orb,
+  .hero-caption,
+  .featured-product-card {
+    animation: none !important;
+  }
+
+  .category-card,
+  .category-icon,
+  .featured-product-image {
+    transition: none !important;
+  }
+}
+
+/* Hero product image carousel animation */
+.hero-product-image-wrap {
+  overflow: hidden;
+}
+
+.hero-product-image {
+  animation: heroProductSlide 750ms cubic-bezier(.22,.75,.25,1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes heroProductSlide {
+  from {
+    opacity: 0;
+    transform: translateX(65px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-product-image {
+    animation: none !important;
+  }
+}
+
+/* ErgoSpace homepage hero green background */
+.hero-visual {
+  background-color: #E7EDE9 !important;
+}
+
+.hero-product-image-wrap {
+  background-color: transparent !important;
+}
