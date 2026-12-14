@@ -1,11 +1,13 @@
 
 import { Stack } from 'expo-router';
 import { CartProvider } from '../context/CartContext';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
   return (
-    <CartProvider>
-      <Stack>
+    <SafeAreaProvider>
+      <CartProvider>
+        <Stack>
         <Stack.Screen
           name="index"
           options={{ headerShown: false }}
@@ -41,7 +43,8 @@ export default function RootLayout() {
             headerBackTitle: 'Back',
           }}
         />
-      </Stack>
-    </CartProvider>
+        </Stack>
+      </CartProvider>
+    </SafeAreaProvider>
   );
 }

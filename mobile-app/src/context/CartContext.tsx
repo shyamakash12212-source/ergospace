@@ -80,9 +80,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       );
 
       if (existingItem) {
+        if (existingItem.quantity >= 99) return currentItems;
+
         return currentItems.map((item) =>
           item.product._id === product._id
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: Math.min(item.quantity + 1, 99) }
             : item
         );
       }
@@ -100,7 +102,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const increaseQuantity = (productId: string) => {
     setCartItems((items) =>
       items.map((item) =>
-        item.product._id === productId
+        item.product._id === productId && item.quantity < 99
           ? { ...item, quantity: item.quantity + 1 }
           : item
       )

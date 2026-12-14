@@ -48,3 +48,11 @@ example
 .env.*
 .env*.local
 !.env.example
+
+# Local editor and assistant files
+.claude/
+.vscode/
+
+# Local backups - never include in build archive
+**/*.backup
+**/*.bak

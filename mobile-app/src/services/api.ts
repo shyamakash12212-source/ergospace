@@ -10,7 +10,16 @@ export interface Product {
   price: number;
   description?: string;
   image?: string;
+  images?: string[];
   features?: string[];
+  featured?: boolean;
+  wellbeingBenefits?: {
+    text: string;
+    sourceTitle?: string;
+    sourceUrl?: string;
+    generatedBy?: 'ai' | 'rule' | 'admin';
+    approved: boolean;
+  }[];
 }
 
 export interface OrderRequest {
@@ -202,6 +211,220 @@ export async function getCustomerOrders() {
 
   if (!response.ok) {
     throw new Error(data.message || 'Could not fetch order history');
+  }
+
+  return data;
+}
+
+export async function cancelCustomerOrder(
+  orderId: string,
+  reason: string
+) {
+  const token = await getCustomerToken();
+
+  if (!token) {
+    throw new Error('Please login first');
+  }
+
+  const cleanReason = reason.trim();
+
+  if (cleanReason.length < 3 || cleanReason.length > 500) {
+    throw new Error('Cancellation reason must be between 3 and 500 characters.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/customer/orders/${orderId}/cancel`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reason: cleanReason }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Unable to cancel this order.');
+  }
+
+  return data;
+}
+
+export async function requestCustomerReturn(
+  orderId: string,
+  reason: string
+) {
+  const token = await getCustomerToken();
+
+  if (!token) {
+    throw new Error('Please login first');
+  }
+
+  const cleanReason = reason.trim();
+
+  if (cleanReason.length < 3 || cleanReason.length > 500) {
+    throw new Error('Return reason must be between 3 and 500 characters.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/customer/orders/${orderId}/return`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reason: cleanReason }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Unable to submit return request.');
+  }
+
+  return data;
+}
+
+
+export interface ContactEnquiryRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+}
+
+export async function submitContactEnquiry(
+  enquiry: ContactEnquiryRequest
+): Promise<{ message: string; enquiryId: string }> {
+  const cleanEnquiry = {
+    name: enquiry.name.trim(),
+    email: enquiry.email.trim().toLowerCase(),
+    phone: (enquiry.phone || '').replace(/\D/g, ''),
+    subject: enquiry.subject.trim(),
+    message: enquiry.message.trim(),
+  };
+
+  if (cleanEnquiry.name.length < 2 || cleanEnquiry.name.length > 80) {
+    throw new Error('Name must be between 2 and 80 characters.');
+  }
+
+  if (
+    cleanEnquiry.email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEnquiry.email)
+  ) {
+    throw new Error('Please enter a valid email address.');
+  }
+
+  if (cleanEnquiry.phone && cleanEnquiry.phone.length !== 10) {
+    throw new Error('Please enter a valid 10-digit phone number.');
+  }
+
+  if (cleanEnquiry.subject.length < 3 || cleanEnquiry.subject.length > 120) {
+    throw new Error('Subject must be between 3 and 120 characters.');
+  }
+
+  if (cleanEnquiry.message.length < 10 || cleanEnquiry.message.length > 2000) {
+    throw new Error('Message must be between 10 and 2000 characters.');
+  }
+
+  const response = await fetch(`${API_BASE_URL}/contact`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(cleanEnquiry),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Unable to submit your enquiry.');
+  }
+
+  return data;
+}
+
+// Product review types
+export interface ProductReview {
+  _id: string;
+  product: string;
+  customer: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  createdAt?: string;
+}
+
+export interface ProductReviewsResponse {
+  reviews: ProductReview[];
+  totalReviews: number;
+  averageRating: number;
+}
+
+// Fetch genuine reviews and rating summary for a product
+export async function getProductReviews(
+  productId: string
+): Promise<ProductReviewsResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/products/${productId}/reviews`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Unable to load product reviews.');
+  }
+
+  return data;
+}
+
+// Submit a review — customer login required
+export async function createProductReview(
+  productId: string,
+  rating: number,
+  comment: string
+): Promise<{ message: string; review: ProductReview }> {
+  const token = await getCustomerToken();
+
+  if (!token) {
+    throw new Error('Please login to submit a review.');
+  }
+
+  const cleanComment = comment.trim();
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new Error('Please select a rating between 1 and 5.');
+  }
+
+  if (cleanComment.length < 5 || cleanComment.length > 1000) {
+    throw new Error('Review must contain between 5 and 1000 characters.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/products/${productId}/reviews`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        rating,
+        comment: cleanComment,
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Unable to submit review.');
   }
 
   return data;

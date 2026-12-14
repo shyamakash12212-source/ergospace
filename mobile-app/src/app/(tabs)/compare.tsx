@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import {
     ActivityIndicator,
     ScrollView,
@@ -9,18 +10,89 @@ import {
     View,
 } from 'react-native';
 
-import { getProducts, Product } from '@/services/api';
+import { getProducts, getProductReviews, Product } from '@/services/api';
 import { Image } from 'expo-image';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const COMPARE_STORAGE_KEY = 'ergospace_compare';
 
 export default function CompareScreen() {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [selected, setSelected] = useState<Product[]>([]);
+  const [isSelectionLoaded, setIsSelectionLoaded] = useState(false);
+  const [reviewSummaries, setReviewSummaries] = useState<Record<string, { averageRating: number; totalReviews: number }>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     loadProducts();
+    loadSelectedProducts();
   }, []);
+
+  async function loadSelectedProducts() {
+    try {
+      const saved = await AsyncStorage.getItem(COMPARE_STORAGE_KEY);
+      if (saved) {
+        const parsed: Product[] = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setSelected(parsed.filter((item) => item && item._id).slice(0, 3));
+        }
+      }
+    } catch (storageError) {
+      console.error('Failed to load comparison:', storageError);
+    } finally {
+      setIsSelectionLoaded(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!isSelectionLoaded) return;
+
+    AsyncStorage.setItem(
+      COMPARE_STORAGE_KEY,
+      JSON.stringify(selected)
+    ).catch((storageError) => {
+      console.error('Failed to save comparison:', storageError);
+    });
+  }, [selected, isSelectionLoaded]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadReviewSummaries = async () => {
+      const entries = await Promise.all(
+        selected.map(async (product) => {
+          try {
+            const result = await getProductReviews(product._id);
+            return [product._id, {
+              averageRating: result.averageRating,
+              totalReviews: result.totalReviews,
+            }] as const;
+          } catch {
+            return [product._id, null] as const;
+          }
+        })
+      );
+
+      if (isMounted) {
+        setReviewSummaries((previous) => {
+          const updated = { ...previous };
+          entries.forEach(([id, summary]) => {
+            if (summary) updated[id] = summary;
+            else delete updated[id];
+          });
+          return updated;
+        });
+      }
+    };
+
+    loadReviewSummaries();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selected]);
 
   async function loadProducts() {
     try {
@@ -74,6 +146,13 @@ export default function CompareScreen() {
 
   return (
     <ScrollView style={styles.container}>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.push('/')}
+      >
+        <Text style={styles.backButtonText}>← Back to Home</Text>
+      </TouchableOpacity>
+
       <Text style={styles.title}>Compare Products</Text>
       <Text style={styles.subtitle}>
         Select up to 3 ergonomic products to compare.
@@ -150,8 +229,40 @@ export default function CompareScreen() {
                   </Text>
 
                   <Text style={styles.detail}>
+                    Customer Rating: {reviewSummaries[product._id]
+                      ? `★ ${reviewSummaries[product._id].averageRating.toFixed(1)} (${reviewSummaries[product._id].totalReviews} reviews)`
+                      : 'No customer reviews yet.'}
+                  </Text>
+
+                  <Text style={styles.detail}>
                     Description: {product.description || 'Not available'}
                   </Text>
+
+                  <Text style={styles.comparisonLabel}>Key Features</Text>
+                  {product.features && product.features.length > 0 ? (
+                    product.features.map((feature, index) => (
+                      <Text key={`${product._id}-feature-${index}`} style={styles.detail}>
+                        • {feature}
+                      </Text>
+                    ))
+                  ) : (
+                    <Text style={styles.detail}>Not available</Text>
+                  )}
+
+                  <Text style={styles.comparisonLabel}>
+                    Approved Wellbeing Benefits
+                  </Text>
+                  {product.wellbeingBenefits?.filter((benefit) => benefit.approved).length ? (
+                    product.wellbeingBenefits
+                      .filter((benefit) => benefit.approved)
+                      .map((benefit, index) => (
+                        <Text key={`${product._id}-benefit-${index}`} style={styles.detail}>
+                          • {benefit.text}
+                        </Text>
+                      ))
+                  ) : (
+                    <Text style={styles.detail}>No approved benefits available.</Text>
+                  )}
 
                   <TouchableOpacity
                     onPress={() => toggleProduct(product)}
@@ -191,6 +302,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F7F8',
     padding: 20,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  backButtonText: {
+    color: '#2E7770',
+    fontSize: 15,
+    fontWeight: '700',
   },
   title: {
     fontSize: 27,
@@ -293,6 +416,12 @@ const styles = StyleSheet.create({
     color: '#475569',
     fontSize: 14,
     marginTop: 8,
+  },
+  comparisonLabel: {
+    color: '#123B40',
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 16,
   },
   removeText: {
     color: '#DC2626',

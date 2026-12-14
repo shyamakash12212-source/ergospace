@@ -1,28 +1,65 @@
-
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { getCustomerOrders } from '../services/api';
+
+import {
+  cancelCustomerOrder,
+  getCustomerOrders,
+  requestCustomerReturn,
+} from '../services/api';
+
+interface OrderItem {
+  name?: string;
+  image?: string;
+  quantity: number;
+  price?: number;
+}
+
+interface OrderRequestInfo {
+  requested?: boolean;
+  reason?: string;
+  requestedAt?: string;
+  status?: string;
+  adminNote?: string;
+}
+
+interface RefundInfo {
+  status?: string;
+  amount?: number;
+  transactionReference?: string;
+  completedAt?: string;
+}
 
 interface Order {
   _id: string;
   totalAmount: number;
   status: string;
   createdAt?: string;
-  items?: {
+  customer?: {
     name?: string;
-    quantity: number;
-    price?: number;
-  }[];
+    phone?: string;
+    address?: string;
+  };
+  items?: OrderItem[];
+  cancellation?: OrderRequestInfo;
+  returnRequest?: OrderRequestInfo;
+  refund?: RefundInfo;
 }
+
+type ActiveAction = {
+  orderId: string;
+  type: 'cancel' | 'return';
+} | null;
 
 const TRACKING_STEPS = [
   'Order Received',
@@ -31,19 +68,16 @@ const TRACKING_STEPS = [
   'Delivered',
 ];
 
-const STEP_LABELS = [
-  'Order Received',
-  'Packed',
-  'Shipped',
-  'Delivered',
-];
+const formatPrice = (amount: number) =>
+  `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 
 function OrderTimeline({ status }: { status: string }) {
   const currentStep =
-  status === 'Pending' ? 0 :
-  status === 'Confirmed' || status === 'Packed' ? 1 :
-  status === 'Shipped' ? 2 :
-  status === 'Delivered' ? 3 : -1;
+    status === 'Pending' ? 0 :
+    status === 'Confirmed' || status === 'Packed' ? 1 :
+    status === 'Shipped' ? 2 :
+    status === 'Delivered' ? 3 : -1;
+
   if (status === 'Cancelled') {
     return (
       <View style={styles.cancelledBox}>
@@ -91,7 +125,7 @@ function OrderTimeline({ status }: { status: string }) {
                 completed && styles.completedLabel,
               ]}
             >
-              {STEP_LABELS[index]}
+              {step}
             </Text>
           </View>
         );
@@ -102,8 +136,12 @@ function OrderTimeline({ status }: { status: string }) {
 
 export default function OrdersScreen() {
   const router = useRouter();
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeAction, setActiveAction] = useState<ActiveAction>(null);
+  const [actionReason, setActionReason] = useState('');
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -113,9 +151,7 @@ export default function OrdersScreen() {
     } catch (error) {
       Alert.alert(
         'Orders',
-        error instanceof Error
-          ? error.message
-          : 'Could not load orders'
+        error instanceof Error ? error.message : 'Could not load orders.',
       );
     } finally {
       setLoading(false);
@@ -125,36 +161,106 @@ export default function OrdersScreen() {
   useFocusEffect(
     useCallback(() => {
       loadOrders();
-    }, [loadOrders])
+    }, [loadOrders]),
   );
 
+  function openAction(orderId: string, type: 'cancel' | 'return') {
+    setActionReason('');
+    setActiveAction({ orderId, type });
+  }
+
+  async function submitAction() {
+    if (!activeAction) return;
+
+    const reason = actionReason.trim();
+
+    if (reason.length < 3 || reason.length > 500) {
+      Alert.alert(
+        'Reason required',
+        'Please enter a reason between 3 and 500 characters.',
+      );
+      return;
+    }
+
+    const { orderId, type } = activeAction;
+
+    try {
+      setBusyOrderId(orderId);
+
+      if (type === 'cancel') {
+        const result = await cancelCustomerOrder(orderId, reason);
+        Alert.alert(
+          'Order Cancelled',
+          result.message || 'Your order has been cancelled successfully.',
+        );
+      } else {
+        const result = await requestCustomerReturn(orderId, reason);
+        Alert.alert(
+          'Return Requested',
+          result.message || 'Your return request has been submitted.',
+        );
+      }
+
+      setActiveAction(null);
+      setActionReason('');
+      await loadOrders();
+    } catch (error) {
+      Alert.alert(
+        type === 'cancel' ? 'Cancellation Failed' : 'Return Request Failed',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setBusyOrderId(null);
+    }
+  }
+
   function renderOrder({ item }: { item: Order }) {
+    const subtotal = Number(item.totalAmount || 0);
+
+    // The backend does not save shipping separately.
+    // This estimate follows the website's current checkout rule.
+    const estimatedShipping =
+      subtotal >= 2000 || subtotal === 0 ? 0 : 100;
+
+    const estimatedTotal = subtotal + estimatedShipping;
+
+    const canCancel =
+      ['Pending', 'Confirmed'].includes(item.status) &&
+      !item.cancellation?.requested;
+
+    const canReturn =
+      item.status === 'Delivered' &&
+      !item.returnRequest?.requested;
+
+    const isActionOpen = activeAction?.orderId === item._id;
+    const isBusy = busyOrderId === item._id;
+
     return (
       <View style={styles.card}>
-        <Text style={styles.orderId}>
-          Order ID: {item._id.slice(-8).toUpperCase()}
-        </Text>
+        <View style={styles.orderHeader}>
+          <View style={styles.orderHeaderText}>
+            <Text style={styles.orderId}>
+              Order ID: {item._id.slice(-8).toUpperCase()}
+            </Text>
 
-        <Text style={styles.amount}>
-          ₹{Number(item.totalAmount).toLocaleString('en-IN')}
-        </Text>
+            {item.createdAt && (
+              <Text style={styles.date}>
+                Ordered: {new Date(item.createdAt).toLocaleDateString('en-IN')}
+              </Text>
+            )}
+          </View>
 
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>
-            {item.status}
-          </Text>
+          <View style={styles.statusBadge}>
+            <Text style={styles.statusText}>{item.status}</Text>
+          </View>
         </View>
 
-        {item.createdAt && (
-          <Text style={styles.date}>
-            Order Date: {new Date(item.createdAt).toLocaleDateString('en-IN')}
-          </Text>
-        )}
+        <Text style={styles.amount}>{formatPrice(estimatedTotal)}</Text>
+        <Text style={styles.amountCaption}>Estimated order total</Text>
 
         <View style={styles.divider} />
 
         <Text style={styles.sectionTitle}>Order Tracking</Text>
-
         <OrderTimeline status={item.status} />
 
         <View style={styles.divider} />
@@ -162,18 +268,216 @@ export default function OrdersScreen() {
         <Text style={styles.sectionTitle}>Ordered Products</Text>
 
         {item.items?.map((product, index) => (
-          <View key={index} style={styles.productRow}>
-            <Text style={styles.product}>
-              {product.name || 'Product'} × {product.quantity}
-            </Text>
+          <View key={`${item._id}-${index}`} style={styles.productRow}>
+            {product.image ? (
+              <Image
+                source={{ uri: product.image }}
+                style={styles.productImage}
+                resizeMode="contain"
+              />
+            ) : (
+              <View style={styles.imagePlaceholder}>
+                <Text style={styles.placeholderText}>ES</Text>
+              </View>
+            )}
+
+            <View style={styles.productDetails}>
+              <Text style={styles.product}>
+                {product.name || 'Product'}
+              </Text>
+              <Text style={styles.quantity}>
+                Quantity: {product.quantity}
+              </Text>
+            </View>
 
             {product.price !== undefined && (
               <Text style={styles.productPrice}>
-                ₹{product.price * product.quantity}
+                {formatPrice(product.price * product.quantity)}
               </Text>
             )}
           </View>
         ))}
+
+        <View style={styles.divider} />
+
+        <Text style={styles.sectionTitle}>Price Details</Text>
+
+        <View style={styles.priceRow}>
+          <Text style={styles.priceLabel}>Product subtotal</Text>
+          <Text style={styles.priceValue}>{formatPrice(subtotal)}</Text>
+        </View>
+
+        <View style={styles.priceRow}>
+          <Text style={styles.priceLabel}>Estimated shipping</Text>
+          <Text style={styles.priceValue}>
+            {estimatedShipping === 0 ? 'FREE' : formatPrice(estimatedShipping)}
+          </Text>
+        </View>
+
+        <View style={styles.priceRow}>
+          <Text style={styles.totalLabel}>Estimated total</Text>
+          <Text style={styles.totalValue}>{formatPrice(estimatedTotal)}</Text>
+        </View>
+
+        <Text style={styles.disclaimer}>
+          Shipping is estimated using the current website rule. The original
+          shipping charge is not stored in the order record.
+        </Text>
+
+        <View style={styles.divider} />
+
+        <Text style={styles.sectionTitle}>Delivery Details</Text>
+
+        <Text style={styles.detailText}>
+          Name: {item.customer?.name || 'Not available'}
+        </Text>
+        <Text style={styles.detailText}>
+          Phone: {item.customer?.phone || 'Not available'}
+        </Text>
+        <Text style={styles.detailText}>
+          Address: {item.customer?.address || 'Not available'}
+        </Text>
+
+        {item.cancellation?.requested && (
+          <>
+            <View style={styles.divider} />
+            <Text style={styles.sectionTitle}>Cancellation Details</Text>
+            <Text style={styles.detailText}>
+              Status: {item.cancellation.status || 'Requested'}
+            </Text>
+            <Text style={styles.detailText}>
+              Reason: {item.cancellation.reason || 'Not provided'}
+            </Text>
+            {!!item.cancellation.adminNote && (
+              <Text style={styles.adminNote}>
+                Admin note: {item.cancellation.adminNote}
+              </Text>
+            )}
+          </>
+        )}
+
+        {item.returnRequest?.requested && (
+          <>
+            <View style={styles.divider} />
+            <Text style={styles.sectionTitle}>Return Request</Text>
+            <Text style={styles.detailText}>
+              Status: {item.returnRequest.status || 'Requested'}
+            </Text>
+            <Text style={styles.detailText}>
+              Reason: {item.returnRequest.reason || 'Not provided'}
+            </Text>
+            {!!item.returnRequest.adminNote && (
+              <Text style={styles.adminNote}>
+                Admin note: {item.returnRequest.adminNote}
+              </Text>
+            )}
+          </>
+        )}
+
+        {item.refund?.status &&
+          item.refund.status !== 'Not Applicable' && (
+            <>
+              <View style={styles.divider} />
+              <Text style={styles.sectionTitle}>Refund Information</Text>
+              <Text style={styles.detailText}>
+                Status: {item.refund.status}
+              </Text>
+              <Text style={styles.detailText}>
+                Amount: {formatPrice(item.refund.amount ?? subtotal)}
+              </Text>
+
+              {!!item.refund.transactionReference && (
+                <Text style={styles.detailText}>
+                  Transaction reference: {item.refund.transactionReference}
+                </Text>
+              )}
+
+              {!!item.refund.completedAt && (
+                <Text style={styles.detailText}>
+                  Completed: {new Date(item.refund.completedAt).toLocaleDateString('en-IN')}
+                </Text>
+              )}
+            </>
+          )}
+
+        {(canCancel || canReturn) && (
+          <>
+            <View style={styles.divider} />
+            <Text style={styles.sectionTitle}>Order Actions</Text>
+
+            {canCancel && (
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => openAction(item._id, 'cancel')}
+                disabled={!!busyOrderId}
+              >
+                <Text style={styles.cancelButtonText}>Cancel Order</Text>
+              </TouchableOpacity>
+            )}
+
+            {canReturn && (
+              <TouchableOpacity
+                style={styles.returnButton}
+                onPress={() => openAction(item._id, 'return')}
+                disabled={!!busyOrderId}
+              >
+                <Text style={styles.returnButtonText}>Request Return</Text>
+              </TouchableOpacity>
+            )}
+
+            {isActionOpen && (
+              <View style={styles.actionForm}>
+                <Text style={styles.actionTitle}>
+                  {activeAction?.type === 'cancel'
+                    ? 'Why do you want to cancel?'
+                    : 'Why do you want to return this order?'}
+                </Text>
+
+                <TextInput
+                  style={styles.reasonInput}
+                  value={actionReason}
+                  onChangeText={setActionReason}
+                  placeholder="Enter your reason (3–500 characters)"
+                  placeholderTextColor="#89958F"
+                  multiline
+                  maxLength={500}
+                  textAlignVertical="top"
+                />
+
+                <Text style={styles.characterCount}>
+                  {actionReason.length}/500
+                </Text>
+
+                <View style={styles.formButtons}>
+                  <TouchableOpacity
+                    style={styles.submitButton}
+                    onPress={submitAction}
+                    disabled={isBusy}
+                  >
+                    {isBusy ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.submitButtonText}>
+                        Submit Request
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.dismissButton}
+                    onPress={() => {
+                      setActiveAction(null);
+                      setActionReason('');
+                    }}
+                    disabled={isBusy}
+                  >
+                    <Text style={styles.dismissButtonText}>Close</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </>
+        )}
       </View>
     );
   }
@@ -183,7 +487,7 @@ export default function OrdersScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>My Orders</Text>
 
-        <TouchableOpacity onPress={loadOrders}>
+        <TouchableOpacity onPress={loadOrders} disabled={loading}>
           <Text style={styles.refresh}>Refresh</Text>
         </TouchableOpacity>
       </View>
@@ -191,7 +495,7 @@ export default function OrdersScreen() {
       {loading ? (
         <ActivityIndicator
           size="large"
-          color="#087F8C"
+          color="#2E7770"
           style={styles.loader}
         />
       ) : orders.length === 0 ? (
@@ -225,7 +529,7 @@ export default function OrdersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F8F8',
+    backgroundColor: '#F5FAF9',
     padding: 20,
   },
   header: {
@@ -237,10 +541,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#123B40',
+    color: '#123C3A',
   },
   refresh: {
-    color: '#087F8C',
+    color: '#2E7770',
     fontWeight: '700',
     fontSize: 14,
   },
@@ -256,45 +560,59 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: '#E5ECE9',
+    borderColor: '#E7EDE9',
+  },
+  orderHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  orderHeaderText: {
+    flex: 1,
   },
   orderId: {
     fontSize: 13,
-    color: '#777777',
+    color: '#687873',
+    fontWeight: '600',
   },
   amount: {
     fontSize: 23,
     fontWeight: 'bold',
-    color: '#087F8C',
-    marginVertical: 10,
+    color: '#2E7770',
+    marginTop: 12,
+  },
+  amountCaption: {
+    fontSize: 12,
+    color: '#7A8983',
   },
   statusBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#E1F4EC',
-    paddingHorizontal: 12,
+    backgroundColor: '#E7F2EE',
+    paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
   },
   statusText: {
-    color: '#087F68',
-    fontSize: 13,
+    color: '#17665B',
+    fontSize: 12,
     fontWeight: '700',
   },
   date: {
-    fontSize: 13,
-    color: '#777777',
-    marginTop: 12,
+    fontSize: 12,
+    color: '#7A8983',
+    marginTop: 6,
   },
   divider: {
     height: 1,
-    backgroundColor: '#E5EAE7',
+    backgroundColor: '#E7EDE9',
     marginVertical: 18,
   },
   sectionTitle: {
     fontSize: 17,
     fontWeight: 'bold',
-    color: '#123B40',
-    marginBottom: 16,
+    color: '#123C3A',
+    marginBottom: 14,
   },
   timeline: {
     paddingLeft: 4,
@@ -318,8 +636,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   completedDot: {
-    backgroundColor: '#087F8C',
-    borderColor: '#087F8C',
+    backgroundColor: '#2E7770',
+    borderColor: '#2E7770',
   },
   checkMark: {
     color: '#FFFFFF',
@@ -332,7 +650,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DCE5E1',
   },
   completedLine: {
-    backgroundColor: '#087F8C',
+    backgroundColor: '#2E7770',
   },
   timelineLabel: {
     fontSize: 14,
@@ -341,7 +659,7 @@ const styles = StyleSheet.create({
     paddingTop: 3,
   },
   completedLabel: {
-    color: '#123B40',
+    color: '#123C3A',
     fontWeight: '700',
   },
   cancelledBox: {
@@ -361,17 +679,168 @@ const styles = StyleSheet.create({
   },
   productRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
+    alignItems: 'center',
+    paddingVertical: 9,
+    gap: 10,
+  },
+  productImage: {
+    width: 58,
+    height: 58,
+    borderRadius: 9,
+    backgroundColor: '#F5FAF9',
+  },
+  imagePlaceholder: {
+    width: 58,
+    height: 58,
+    borderRadius: 9,
+    backgroundColor: '#E7EDE9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  placeholderText: {
+    color: '#2E7770',
+    fontWeight: 'bold',
+  },
+  productDetails: {
+    flex: 1,
   },
   product: {
-    flex: 1,
     fontSize: 14,
-    color: '#444444',
+    color: '#263B36',
+    fontWeight: '600',
+  },
+  quantity: {
+    fontSize: 12,
+    color: '#7A8983',
+    marginTop: 5,
   },
   productPrice: {
+    fontSize: 13,
+    color: '#123C3A',
+    fontWeight: '700',
+  },
+  priceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 11,
+  },
+  priceLabel: {
+    color: '#687873',
     fontSize: 14,
-    color: '#123B40',
+  },
+  priceValue: {
+    color: '#263B36',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  totalLabel: {
+    color: '#123C3A',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+  totalValue: {
+    color: '#2E7770',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  disclaimer: {
+    color: '#89958F',
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  detailText: {
+    color: '#52645D',
+    fontSize: 13,
+    lineHeight: 21,
+    marginBottom: 5,
+  },
+  adminNote: {
+    color: '#17665B',
+    backgroundColor: '#EAF4F0',
+    padding: 10,
+    borderRadius: 8,
+    fontSize: 13,
+    marginTop: 8,
+  },
+  cancelButton: {
+    backgroundColor: '#FFF0EF',
+    padding: 13,
+    borderRadius: 9,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  cancelButtonText: {
+    color: '#B42318',
+    fontWeight: '700',
+  },
+  returnButton: {
+    backgroundColor: '#EAF4F0',
+    padding: 13,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  returnButtonText: {
+    color: '#17665B',
+    fontWeight: '700',
+  },
+  actionForm: {
+    backgroundColor: '#F5FAF9',
+    padding: 13,
+    borderRadius: 10,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: '#DCE8E2',
+  },
+  actionTitle: {
+    fontSize: 14,
+    color: '#123C3A',
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  reasonInput: {
+    minHeight: 95,
+    borderWidth: 1,
+    borderColor: '#CFDCD5',
+    borderRadius: 8,
+    padding: 11,
+    backgroundColor: '#FFFFFF',
+    color: '#263B36',
+    fontSize: 14,
+  },
+  characterCount: {
+    color: '#89958F',
+    fontSize: 11,
+    textAlign: 'right',
+    marginTop: 5,
+  },
+  formButtons: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  submitButton: {
+    flex: 1,
+    backgroundColor: '#2E7770',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  dismissButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#E7EDE9',
+    justifyContent: 'center',
+  },
+  dismissButtonText: {
+    color: '#36534A',
     fontWeight: '600',
   },
   empty: {
@@ -382,7 +851,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 21,
     fontWeight: 'bold',
-    color: '#123B40',
+    color: '#123C3A',
   },
   emptyText: {
     color: '#777777',
@@ -391,7 +860,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   button: {
-    backgroundColor: '#087F8C',
+    backgroundColor: '#2E7770',
     padding: 14,
     borderRadius: 10,
   },

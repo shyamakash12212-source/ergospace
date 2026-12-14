@@ -22,6 +22,14 @@ export default function CartScreen() {
     cartTotal,
   } = useCart();
 
+  const totalItems = cartItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+  const shippingCharge = cartTotal >= 2000 || cartTotal === 0 ? 0 : 100;
+  const grandTotal = cartTotal + shippingCharge;
+  const amountForFreeShipping = Math.max(0, 2000 - cartTotal);
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView>
@@ -65,12 +73,20 @@ export default function CartScreen() {
                 )}
 
                 <View style={styles.productInfo}>
+                  <Text style={styles.category}>
+                    {item.product.category}
+                  </Text>
+
                   <Text style={styles.productName}>
                     {item.product.name}
                   </Text>
 
                   <Text style={styles.price}>
-                    ₹{item.product.price}
+                    ₹{item.product.price.toLocaleString('en-IN')}
+                  </Text>
+
+                  <Text style={styles.itemTotal}>
+                    Item Total: ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
                   </Text>
 
                   <View style={styles.quantityRow}>
@@ -88,7 +104,11 @@ export default function CartScreen() {
                     </Text>
 
                     <TouchableOpacity
-                      style={styles.quantityButton}
+                      style={[
+                        styles.quantityButton,
+                        item.quantity >= 99 && styles.disabledQuantityButton,
+                      ]}
+                      disabled={item.quantity >= 99}
                       onPress={() =>
                         increaseQuantity(item.product._id)
                       }
@@ -112,9 +132,40 @@ export default function CartScreen() {
               <Text style={styles.summaryTitle}>Order Summary</Text>
 
               <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Items</Text>
+                <Text style={styles.totalPrice}>{totalItems}</Text>
+              </View>
+
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Subtotal</Text>
+                <Text style={styles.totalPrice}>
+                  ₹{cartTotal.toLocaleString('en-IN')}
+                </Text>
+              </View>
+
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Shipping</Text>
+                <Text style={styles.totalPrice}>
+                  {shippingCharge === 0 ? 'FREE' : `₹${shippingCharge}`}
+                </Text>
+              </View>
+
+              {cartTotal > 0 && cartTotal < 2000 && (
+                <Text style={styles.shippingHint}>
+                  Add ₹{amountForFreeShipping.toLocaleString('en-IN')} more for free shipping.
+                </Text>
+              )}
+
+              {cartTotal >= 2000 && (
+                <Text style={styles.freeShippingHint}>
+                  ✓ You have unlocked free shipping!
+                </Text>
+              )}
+
+              <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Total</Text>
                 <Text style={styles.totalPrice}>
-                  ₹{cartTotal.toFixed(2)}
+                  ₹{grandTotal.toLocaleString('en-IN')}
                 </Text>
               </View>
 
@@ -135,19 +186,19 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: '#F5FAF9',
   },
   backButton: {
     padding: 18,
   },
   backText: {
-    color: '#087F68',
+    color: '#2E7770',
     fontWeight: '700',
   },
   title: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#18372D',
+    color: '#123C3A',
     marginHorizontal: 20,
     marginBottom: 20,
   },
@@ -163,7 +214,7 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: '700',
     marginTop: 15,
-    color: '#18372D',
+    color: '#123C3A',
   },
   emptyText: {
     color: '#65736B',
@@ -171,7 +222,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   shopButton: {
-    backgroundColor: '#087F68',
+    backgroundColor: '#2E7770',
     padding: 15,
     borderRadius: 10,
     marginTop: 22,
@@ -185,18 +236,23 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     marginHorizontal: 16,
     marginBottom: 15,
-    padding: 12,
-    borderRadius: 14,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E7EDE9',
+    alignItems: 'flex-start',
   },
   productImage: {
     width: 105,
     height: 110,
     borderRadius: 10,
+    backgroundColor: '#F5FAF9',
+    resizeMode: 'contain',
   },
   placeholder: {
     width: 105,
     height: 110,
-    backgroundColor: '#EDF5F1',
+    backgroundColor: '#E7EDE9',
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 10,
@@ -205,16 +261,29 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 14,
   },
+  category: {
+    color: '#D99A55',
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    marginBottom: 5,
+  },
   productName: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#18372D',
+    color: '#123C3A',
   },
   price: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#087F68',
+    color: '#2E7770',
     marginTop: 7,
+  },
+  itemTotal: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#52645C',
+    marginTop: 5,
   },
   quantityRow: {
     flexDirection: 'row',
@@ -223,25 +292,32 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   quantityButton: {
-    width: 30,
-    height: 30,
-    backgroundColor: '#E8F3EF',
+    width: 36,
+    height: 36,
+    backgroundColor: '#E7EDE9',
     borderRadius: 7,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  disabledQuantityButton: {
+    opacity: 0.4,
+  },
   quantityText: {
     fontSize: 20,
-    color: '#087F68',
+    color: '#2E7770',
     fontWeight: '700',
   },
   quantity: {
     marginHorizontal: 15,
     fontWeight: '700',
+    fontSize: 15,
+    color: '#123C3A',
   },
   removeText: {
     color: '#D04444',
     fontWeight: '600',
+    fontSize: 13,
+    paddingVertical: 5,
   },
   summary: {
     backgroundColor: '#FFFFFF',
@@ -252,24 +328,39 @@ const styles = StyleSheet.create({
   summaryTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#18372D',
+    color: '#123C3A',
     marginBottom: 18,
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 7,
   },
   totalLabel: {
     fontSize: 17,
-    color: '#65736B',
+    color: '#52645C',
+  },
+  shippingHint: {
+    color: '#9A6B2F',
+    fontSize: 12,
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  freeShippingHint: {
+    color: '#24665E',
+    fontSize: 12,
+    marginTop: 10,
+    marginBottom: 10,
+    fontWeight: '600',
   },
   totalPrice: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#087F68',
+    color: '#2E7770',
   },
   checkoutButton: {
-    backgroundColor: '#087F68',
+    backgroundColor: '#2E7770',
     padding: 16,
     borderRadius: 10,
     alignItems: 'center',

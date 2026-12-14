@@ -1,4 +1,3 @@
-
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -21,25 +20,41 @@ import {
   getCustomerToken,
 } from '../services/api';
 
+type PaymentMethod = 'UPI' | 'Card' | 'COD';
+
 export default function CheckoutScreen() {
   const router = useRouter();
   const { cartItems, cartTotal, clearCart } = useCart();
 
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
+  const [upiId, setUpiId] = useState('');
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isCheckingLogin, setIsCheckingLogin] = useState(true);
-
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [orderId, setOrderId] = useState('');
   const [orderedItems, setOrderedItems] = useState<CartItem[]>([]);
-  const [orderedTotal, setOrderedTotal] = useState(0);
+  const [orderedName, setOrderedName] = useState('');
+  const [orderedEmail, setOrderedEmail] = useState('');
+  const [orderedPhone, setOrderedPhone] = useState('');
+  const [orderedAddress, setOrderedAddress] = useState('');
+  const [orderedSubtotal, setOrderedSubtotal] = useState(0);
+  const [orderedShipping, setOrderedShipping] = useState(0);
+  const [orderedPayment, setOrderedPayment] = useState<PaymentMethod>('UPI');
 
-  // Check customer login
+  const shippingCharge = cartTotal >= 2000 || cartTotal === 0 ? 0 : 100;
+  const grandTotal = cartTotal + shippingCharge;
+  const amountForFreeShipping = Math.max(0, 2000 - cartTotal);
+
   useEffect(() => {
     async function loadCustomer() {
       try {
@@ -60,7 +75,6 @@ export default function CheckoutScreen() {
         }
       } catch (error) {
         console.error('Could not load customer profile:', error);
-
         router.replace({
           pathname: '/login',
           params: { returnTo: 'checkout' },
@@ -73,7 +87,6 @@ export default function CheckoutScreen() {
     loadCustomer();
   }, [router]);
 
-  // Place customer order
   const handlePlaceOrder = async () => {
     if (isSubmitting) return;
 
@@ -86,31 +99,54 @@ export default function CheckoutScreen() {
     }
 
     if (cartItems.length === 0) {
-      Alert.alert(
-        'Empty Cart',
-        'Please add products before checkout.'
-      );
+      Alert.alert('Empty Cart', 'Please add products before checkout.');
       router.replace('/cart');
       return;
     }
 
     const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
     const cleanPhone = phone.trim();
     const cleanAddress = address.trim();
+    const cleanCity = city.trim();
+    const cleanState = state.trim();
+    const cleanPincode = pincode.trim();
 
-    if (!cleanName || !cleanPhone || !cleanAddress) {
-      Alert.alert(
-        'Missing Details',
-        'Please fill in all delivery details.'
-      );
+    if (
+      !cleanName ||
+      !cleanEmail ||
+      !cleanPhone ||
+      !cleanAddress ||
+      !cleanCity ||
+      !cleanState ||
+      !cleanPincode
+    ) {
+      Alert.alert('Missing Details', 'Please complete all delivery fields.');
+      return;
+    }
+
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      Alert.alert('Invalid Name', 'Please enter a name between 2 and 80 characters.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
       return;
     }
 
     if (!/^\d{10}$/.test(cleanPhone)) {
-      Alert.alert(
-        'Invalid Phone',
-        'Please enter a valid 10-digit phone number.'
-      );
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit phone number.');
+      return;
+    }
+
+    if (!/^\d{6}$/.test(cleanPincode)) {
+      Alert.alert('Invalid Pincode', 'Please enter a valid 6-digit pincode.');
+      return;
+    }
+
+    if (cleanAddress.length < 3 || cleanCity.length < 2 || cleanState.length < 2) {
+      Alert.alert('Invalid Address', 'Please check your address, city and state.');
       return;
     }
 
@@ -127,49 +163,53 @@ export default function CheckoutScreen() {
         quantity: item.quantity,
       }));
 
+      const fullAddress = [
+        cleanAddress,
+        cleanCity,
+        cleanState,
+        cleanPincode,
+      ].join(', ');
+
       const result = await createCustomerOrder({
-        address: cleanAddress,
+        address: fullAddress,
         items,
       });
 
       setOrderedItems(itemsSnapshot);
-      setOrderedTotal(result.order.totalAmount);
+      setOrderedSubtotal(result.order.totalAmount);
+      setOrderedShipping(shippingCharge);
       setOrderId(result.order._id);
-
-      setName(cleanName);
-      setPhone(cleanPhone);
-      setAddress(cleanAddress);
+      setOrderedName(cleanName);
+      setOrderedEmail(cleanEmail);
+      setOrderedPhone(cleanPhone);
+      setOrderedAddress(fullAddress);
+      setOrderedPayment(paymentMethod);
 
       clearCart();
       setOrderPlaced(true);
     } catch (error) {
       console.error('Place order error:', error);
-
       Alert.alert(
         'Order Failed',
         error instanceof Error
           ? error.message
-          : 'Unable to place your order. Please try again.'
+          : 'Unable to place your order. Please try again.',
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Login check loading screen
   if (isCheckingLogin) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>
-            Checking customer login...
-          </Text>
+          <Text style={styles.loadingText}>Checking customer login...</Text>
         </View>
       </SafeAreaView>
     );
   }
 
-  // Order success screen
   if (orderPlaced) {
     return (
       <SafeAreaView style={styles.container}>
@@ -178,10 +218,7 @@ export default function CheckoutScreen() {
             <Text style={styles.checkMark}>✓</Text>
           </View>
 
-          <Text style={styles.successTitle}>
-            Order Confirmed!
-          </Text>
-
+          <Text style={styles.successTitle}>Order Confirmed!</Text>
           <Text style={styles.successSubtitle}>
             Your order has been successfully saved.
           </Text>
@@ -192,49 +229,55 @@ export default function CheckoutScreen() {
 
             <View style={styles.divider} />
 
-            <Text style={styles.sectionTitle}>
-              Delivery Details
-            </Text>
-
-            <Text style={styles.detailText}>{name}</Text>
-            <Text style={styles.detailText}>{phone}</Text>
-            <Text style={styles.detailText}>{address}</Text>
+            <Text style={styles.sectionTitle}>Delivery Details</Text>
+            <Text style={styles.detailText}>{orderedName}</Text>
+            <Text style={styles.detailText}>{orderedEmail}</Text>
+            <Text style={styles.detailText}>{orderedPhone}</Text>
+            <Text style={styles.detailText}>{orderedAddress}</Text>
 
             <View style={styles.divider} />
 
-            <Text style={styles.sectionTitle}>
-              Order Summary
-            </Text>
+            <Text style={styles.sectionTitle}>Order Summary</Text>
 
             {orderedItems.map((item) => (
-              <View
-                key={item.product._id}
-                style={styles.summaryRow}
-              >
+              <View key={item.product._id} style={styles.summaryRow}>
                 <Text style={styles.productName}>
                   {item.product.name} × {item.quantity}
                 </Text>
-
                 <Text style={styles.price}>
                   ₹{item.product.price * item.quantity}
                 </Text>
               </View>
             ))}
 
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>
-                Total Amount
-              </Text>
+            <View style={styles.amountRow}>
+              <Text style={styles.amountLabel}>Product Subtotal</Text>
+              <Text style={styles.price}>₹{orderedSubtotal}</Text>
+            </View>
 
-              <Text style={styles.totalAmount}>
-                ₹{orderedTotal}
+            <View style={styles.amountRow}>
+              <Text style={styles.amountLabel}>Estimated Shipping</Text>
+              <Text style={styles.price}>
+                {orderedShipping === 0 ? 'FREE' : `₹${orderedShipping}`}
               </Text>
             </View>
+
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Estimated Total</Text>
+              <Text style={styles.totalAmount}>
+                ₹{orderedSubtotal + orderedShipping}
+              </Text>
+            </View>
+
+            <Text style={styles.paymentInfo}>
+              Selected payment option: {orderedPayment}
+            </Text>
           </View>
 
           <Text style={styles.demoNotice}>
-            Order saved successfully. Online payment integration
-            will be added later.
+            Payment selection is for display only. No online payment has been
+            processed. Shipping and payment selections are not separately
+            stored in your order record.
           </Text>
 
           <TouchableOpacity
@@ -242,48 +285,64 @@ export default function CheckoutScreen() {
             onPress={() => router.replace('/orders')}
             activeOpacity={0.8}
           >
-            <Text style={styles.buttonText}>
-              View My Orders
-            </Text>
+            <Text style={styles.buttonText}>View My Orders</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={() => router.replace('/(tabs)')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.secondaryButtonText}>Continue Shopping</Text>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
-  // Checkout screen
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <TouchableOpacity onPress={() => router.back()}>
             <Text style={styles.back}>← Back to Cart</Text>
           </TouchableOpacity>
 
           <Text style={styles.title}>Checkout</Text>
-
-          <Text style={styles.subtitle}>
-            Delivery Information
-          </Text>
+          <Text style={styles.subtitle}>Delivery Information</Text>
 
           <Text style={styles.loginNotice}>
-            Logged-in customer details loaded automatically.
+            Logged-in customer details loaded automatically. Email is entered
+            separately because it is not currently part of the customer profile.
           </Text>
 
           <Text style={styles.label}>Full Name</Text>
-
           <TextInput
             style={styles.input}
-            placeholder="Enter your name"
+            placeholder="Enter your full name"
             value={name}
             onChangeText={setName}
+            maxLength={80}
+          />
+
+          <Text style={styles.label}>Email Address</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter your email address"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            maxLength={254}
           />
 
           <Text style={styles.label}>Phone Number</Text>
-
           <TextInput
             style={styles.input}
             placeholder="10-digit phone number"
@@ -293,64 +352,143 @@ export default function CheckoutScreen() {
             maxLength={10}
           />
 
-          <Text style={styles.label}>Delivery Address</Text>
-
+          <Text style={styles.label}>Street Address</Text>
           <TextInput
             style={[styles.input, styles.addressInput]}
-            placeholder="Enter delivery address"
+            placeholder="House number, street, area"
             value={address}
             onChangeText={setAddress}
             multiline
+            maxLength={300}
           />
 
-          <Text style={styles.sectionTitle}>
-            Order Summary
+          <Text style={styles.label}>City</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter your city"
+            value={city}
+            onChangeText={setCity}
+            maxLength={80}
+          />
+
+          <Text style={styles.label}>State</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter your state"
+            value={state}
+            onChangeText={setState}
+            maxLength={80}
+          />
+
+          <Text style={styles.label}>Pincode</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="6-digit pincode"
+            value={pincode}
+            onChangeText={setPincode}
+            keyboardType="number-pad"
+            maxLength={6}
+          />
+
+          <Text style={styles.sectionTitle}>Payment Method</Text>
+          <Text style={styles.smallNote}>
+            Choose a display option. Payment processing is not connected yet.
           </Text>
 
-          {cartItems.map((item) => (
-            <View
-              key={item.product._id}
-              style={styles.summaryRow}
+          {(['UPI', 'Card', 'COD'] as PaymentMethod[]).map((method) => (
+            <TouchableOpacity
+              key={method}
+              style={[
+                styles.paymentOption,
+                paymentMethod === method && styles.paymentOptionSelected,
+              ]}
+              onPress={() => setPaymentMethod(method)}
+              activeOpacity={0.8}
             >
+              <View style={styles.paymentRadio}>
+                {paymentMethod === method && <View style={styles.paymentRadioInner} />}
+              </View>
+              <Text style={styles.paymentText}>
+                {method === 'COD' ? 'Cash on Delivery (Demo)' : `${method} (Demo)`}
+              </Text>
+            </TouchableOpacity>
+          ))}
+
+          {paymentMethod === 'UPI' && (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={styles.label}>UPI ID (Demo)</Text>
+              <TextInput
+                style={styles.input}
+                value={upiId}
+                onChangeText={setUpiId}
+                placeholder="name@bank (demo)"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+              />
+              <Text style={styles.smallNote}>
+                Demo field only. No real payment is processed or UPI ID stored.
+              </Text>
+            </View>
+          )}
+
+          <Text style={styles.sectionTitle}>Order Summary</Text>
+
+          {cartItems.map((item) => (
+            <View key={item.product._id} style={styles.summaryRow}>
               <Text style={styles.productName}>
                 {item.product.name} × {item.quantity}
               </Text>
-
               <Text style={styles.price}>
                 ₹{item.product.price * item.quantity}
               </Text>
             </View>
           ))}
 
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>
-              Total Amount
-            </Text>
+          <View style={styles.amountRow}>
+            <Text style={styles.amountLabel}>Product Subtotal</Text>
+            <Text style={styles.price}>₹{cartTotal}</Text>
+          </View>
 
-            <Text style={styles.totalAmount}>
-              ₹{cartTotal}
+          <View style={styles.amountRow}>
+            <Text style={styles.amountLabel}>Shipping</Text>
+            <Text style={styles.price}>
+              {shippingCharge === 0 ? 'FREE' : `₹${shippingCharge}`}
             </Text>
           </View>
 
+          {shippingCharge > 0 && (
+            <Text style={styles.shippingHint}>
+              Add ₹{amountForFreeShipping} more to get free shipping.
+            </Text>
+          )}
+
+          {shippingCharge === 0 && cartTotal >= 2000 && (
+            <Text style={styles.freeShippingHint}>
+              ✓ You have unlocked free shipping!
+            </Text>
+          )}
+
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Estimated Total</Text>
+            <Text style={styles.totalAmount}>₹{grandTotal}</Text>
+          </View>
+
           <TouchableOpacity
-            style={[
-              styles.button,
-              isSubmitting && styles.disabledButton,
-            ]}
+            style={[styles.button, isSubmitting && styles.disabledButton]}
             onPress={handlePlaceOrder}
             activeOpacity={0.8}
             disabled={isSubmitting}
           >
             <Text style={styles.buttonText}>
-              {isSubmitting
-                ? 'Placing Order...'
-                : 'Place Order'}
+              {isSubmitting ? 'Placing Order...' : 'Place Order'}
             </Text>
           </TouchableOpacity>
 
           <Text style={styles.note}>
-            Your order will be saved to the ErgoSpace database.
-            Payment integration will be added later.
+            Your order and product subtotal will be saved to the ErgoSpace
+            database. Shipping is estimated in the app. Payment processing is
+            not connected yet. Estimated delivery: 3–5 business days.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -361,7 +499,7 @@ export default function CheckoutScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F9F8',
+    backgroundColor: '#F5FAF9',
   },
   content: {
     padding: 20,
@@ -374,10 +512,10 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 16,
-    color: '#183B32',
+    color: '#123C3A',
   },
   back: {
-    color: '#16836B',
+    color: '#2E7770',
     fontSize: 16,
     marginBottom: 20,
     fontWeight: '600',
@@ -385,90 +523,169 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 30,
     fontWeight: '800',
-    color: '#183B32',
+    color: '#123C3A',
   },
   subtitle: {
     fontSize: 18,
     fontWeight: '600',
     marginTop: 25,
     marginBottom: 15,
-    color: '#183B32',
+    color: '#123C3A',
   },
   loginNotice: {
-    color: '#087F68',
-    backgroundColor: '#E1F4EC',
-    padding: 10,
-    borderRadius: 8,
+    color: '#24665E',
+    backgroundColor: '#E7EDE9',
+    padding: 12,
+    borderRadius: 10,
     fontSize: 13,
-    marginBottom: 10,
+    marginBottom: 12,
+    lineHeight: 19,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: '#263D37',
     marginBottom: 7,
-    marginTop: 12,
+    marginTop: 13,
   },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DCE5E1',
+    borderColor: '#DCE8E3',
     borderRadius: 10,
     padding: 14,
     fontSize: 15,
-    color: '#183B32',
+    color: '#123C3A',
   },
   addressInput: {
-    height: 100,
+    height: 90,
     textAlignVertical: 'top',
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#183B32',
-    marginTop: 25,
-    marginBottom: 15,
+    color: '#123C3A',
+    marginTop: 26,
+    marginBottom: 14,
+  },
+  smallNote: {
+    color: '#718078',
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 10,
+  },
+  paymentOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCE8E3',
+    borderRadius: 10,
+    padding: 15,
+    marginBottom: 10,
+  },
+  paymentOptionSelected: {
+    borderColor: '#2E7770',
+    backgroundColor: '#F0F7F4',
+  },
+  paymentRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#2E7770',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  paymentRadioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#2E7770',
+  },
+  paymentText: {
+    color: '#263D37',
+    fontSize: 14,
+    fontWeight: '600',
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5EAE7',
+    borderBottomColor: '#E5ECE8',
   },
   productName: {
     flex: 1,
     fontSize: 14,
-    color: '#444',
+    color: '#44564F',
     marginRight: 10,
   },
   price: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: '#263D37',
+  },
+  amountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 14,
+  },
+  amountLabel: {
+    fontSize: 14,
+    color: '#52645C',
+  },
+  shippingHint: {
+    color: '#9A6B2F',
+    fontSize: 12,
+    marginTop: 10,
+  },
+  freeShippingHint: {
+    color: '#24665E',
+    fontSize: 12,
+    marginTop: 10,
+    fontWeight: '600',
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 20,
+    marginTop: 18,
     paddingVertical: 15,
+    borderTopWidth: 1,
+    borderTopColor: '#DCE8E3',
   },
   totalLabel: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#183B32',
+    color: '#123C3A',
   },
   totalAmount: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#16836B',
+    color: '#2E7770',
   },
   button: {
-    backgroundColor: '#16836B',
+    backgroundColor: '#123C3A',
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 20,
+  },
+  secondaryButton: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#2E7770',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  secondaryButtonText: {
+    color: '#2E7770',
+    fontSize: 15,
+    fontWeight: '700',
   },
   disabledButton: {
     opacity: 0.6,
@@ -480,10 +697,10 @@ const styles = StyleSheet.create({
   },
   note: {
     textAlign: 'center',
-    color: '#777',
+    color: '#718078',
     fontSize: 12,
     marginTop: 15,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   successContent: {
     padding: 20,
@@ -494,20 +711,20 @@ const styles = StyleSheet.create({
     width: 75,
     height: 75,
     borderRadius: 40,
-    backgroundColor: '#E1F4EC',
+    backgroundColor: '#E7EDE9',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 30,
   },
   checkMark: {
     fontSize: 42,
-    color: '#087F68',
+    color: '#2E7770',
     fontWeight: '800',
   },
   successTitle: {
     fontSize: 27,
     fontWeight: '800',
-    color: '#183B32',
+    color: '#123C3A',
     marginTop: 20,
   },
   successSubtitle: {
@@ -532,9 +749,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   orderId: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
-    color: '#087F68',
+    color: '#2E7770',
     marginTop: 7,
   },
   divider: {
@@ -548,9 +765,14 @@ const styles = StyleSheet.create({
     marginBottom: 7,
     lineHeight: 21,
   },
+  paymentInfo: {
+    color: '#52645C',
+    fontSize: 13,
+    marginTop: 16,
+  },
   demoNotice: {
     fontSize: 12,
-    color: '#8A6D3B',
+    color: '#80602C',
     backgroundColor: '#FFF7E6',
     padding: 12,
     borderRadius: 10,
