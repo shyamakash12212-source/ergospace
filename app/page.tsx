@@ -308,22 +308,73 @@ export default function Home() {
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-2xl border border-[#E7EDE9] bg-white p-2 shadow-xl">
-                  {[
-                    [customerName ? "My Account & Orders" : "Login", customerName ? "/my-orders" : "/login"],
-                    ...(!customerName ? [["Sign Up", "/signup"]] : []),
-                    ["About ErgoSpace", "/about"],
-                    ["Shopping Cart", "/cart"],
-                  ].map(([label, href]) => (
-                    <a
-                      key={label}
-                      href={href}
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-xl px-4 py-3 text-sm text-[#173B3A] transition hover:bg-[#F5FAF9] hover:text-[#2E7770]"
-                    >
-                      {label}
-                    </a>
-                  ))}
+                <div className="absolute right-0 top-full z-50 mt-3 w-72 overflow-hidden rounded-2xl border border-[#E7EDE9] bg-white shadow-xl">
+                  {customerName ? (
+                    <>
+                      <div className="border-b border-[#E7EDE9] bg-[#F5FAF9] px-5 py-4">
+                        <p className="text-xs font-medium text-[#71817B]">SIGNED IN AS</p>
+                        <p className="mt-1 truncate text-base font-bold text-[#123C3A]">{customerName}</p>
+                        <p className="mt-1 text-xs text-[#71817B]">Welcome to ErgoSpace</p>
+                      </div>
+                      <div className="p-2">
+                        {[
+                          ["👤", "My Profile", "/profile"],
+                          ["📦", "My Orders", "/my-orders"],
+                          ["🛒", "Shopping Cart", "/cart"],
+                          ["🎧", "Customer Support", "/contact"],
+                          ["ℹ️", "About ErgoSpace", "/about"],
+                          ["❓", "FAQs", "/faq"],
+                        ].map(([icon, label, href]) => (
+                          <a
+                            key={label}
+                            href={href}
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#173B3A] transition hover:bg-[#F5FAF9] hover:text-[#2E7770]"
+                          >
+                            <span className="w-6 text-center">{icon}</span>
+                            {label}
+                          </a>
+                        ))}
+                      </div>
+                      <div className="border-t border-[#E7EDE9] p-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountOpen(false);
+                            handleLogout();
+                          }}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                          <span className="w-6 text-center">↪</span>
+                          Sign Out
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-3">
+                      <a
+                        href="/login"
+                        onClick={() => setAccountOpen(false)}
+                        className="block rounded-xl bg-[#123C3A] px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#2E7770]"
+                      >
+                        Login
+                      </a>
+                      <a
+                        href="/signup"
+                        onClick={() => setAccountOpen(false)}
+                        className="mt-2 block rounded-xl border border-[#DCE9E4] px-4 py-3 text-center text-sm font-semibold text-[#123C3A] transition hover:bg-[#F5FAF9]"
+                      >
+                        Create an Account
+                      </a>
+                      <a
+                        href="/about"
+                        onClick={() => setAccountOpen(false)}
+                        className="mt-2 block rounded-xl px-4 py-3 text-center text-sm text-[#173B3A] hover:bg-[#F5FAF9]"
+                      >
+                        About ErgoSpace
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

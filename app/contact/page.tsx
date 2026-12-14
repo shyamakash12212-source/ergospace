@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 
-const API_BASE = "http://localhost:5001";
+const API_BASE = "https://ergospace-backend.onrender.com";
 
 export default function ContactPage() {
   const [form, setForm] = useState({
