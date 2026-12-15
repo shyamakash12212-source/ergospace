@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -126,7 +125,7 @@ export default function FAQScreen() {
         <View style={styles.contactCard}>
           <Text style={styles.contactTitle}>Still have questions?</Text>
           <Text style={styles.contactDescription}>
-            We're here to help with your ErgoSpace experience.
+            We&apos;re here to help with your ErgoSpace experience.
           </Text>
 
           <TouchableOpacity

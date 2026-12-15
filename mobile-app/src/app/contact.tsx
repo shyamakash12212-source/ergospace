@@ -72,7 +72,7 @@ export default function ContactScreen() {
         <Text style={styles.brand}>ErgoSpace</Text>
         <Text style={styles.title}>Contact Us</Text>
         <Text style={styles.subtitle}>
-          We're here to help with your orders, products and returns.
+          We&apos;re here to help with your orders, products and returns.
           Send us your enquiry and our team will review it.
         </Text>
 

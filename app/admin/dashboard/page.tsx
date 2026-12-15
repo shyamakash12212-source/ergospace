@@ -370,6 +370,13 @@ export default function AdminDashboard() {
 
          <div className="flex flex-wrap gap-2">
   <a
+    href="/admin/offers"
+    className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+  >
+    Manage Offers
+  </a>
+
+  <a
     href="/admin/orders"
     className="rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
   >

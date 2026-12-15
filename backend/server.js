@@ -15,6 +15,7 @@ const Admin = require("./models/Admin");
 const Customer = require("./models/Customer");
 const Review = require("./models/Review");
 const Contact = require("./models/Contact");
+const Offer = require("./models/Offer");
 const verifyCustomer = require("./middleware/customerAuth");
 const verifyAdmin = require("./middleware/auth");
 
@@ -81,6 +82,181 @@ app.get("/api/products", async (req, res) => {
     res.status(500).json({
       message: "Unable to load products.",
     });
+  }
+});
+
+// Offers: public active offers and admin-only management
+app.get("/api/offers", async (req, res) => {
+  try {
+    const now = new Date();
+    const offers = await Offer.find({
+      isActive: true,
+      startDate: { $lte: now },
+      endDate: { $gte: now },
+    }).sort({ displayOrder: 1, createdAt: -1 }).lean();
+
+    res.set("Cache-Control", "no-store");
+    return res.status(200).json({ count: offers.length, offers });
+  } catch (error) {
+    console.error("Fetch active offers error:", error.message);
+    return res.status(500).json({ message: "Unable to load offers." });
+  }
+});
+
+app.get("/api/admin/offers", verifyAdmin, async (req, res) => {
+  try {
+    const offers = await Offer.find().sort({ createdAt: -1 }).lean();
+    return res.status(200).json({ count: offers.length, offers });
+  } catch (error) {
+    console.error("Admin fetch offers error:", error.message);
+    return res.status(500).json({ message: "Unable to load offers." });
+  }
+});
+
+app.post("/api/admin/offers", verifyAdmin, async (req, res) => {
+  try {
+    const {
+      title, description, imageUrl, discountType, discountValue,
+      category, ctaText, isActive, startDate, endDate, displayOrder,
+    } = req.body;
+
+    if (
+      typeof title !== "string" || !title.trim() ||
+      typeof description !== "string" || !description.trim() ||
+      !["percentage", "fixed"].includes(discountType) ||
+      !Number.isFinite(discountValue) || discountValue <= 0 ||
+      typeof category !== "string" || !category.trim() ||
+      !startDate || !endDate ||
+      (isActive !== undefined && typeof isActive !== "boolean")
+    ) {
+      return res.status(400).json({ message: "Please provide valid offer details." });
+    }
+
+    const offer = await Offer.create({
+      title, description, imageUrl, discountType, discountValue,
+      category, ctaText, isActive, startDate, endDate, displayOrder,
+    });
+
+    return res.status(201).json({ message: "Offer created successfully.", offer });
+  } catch (error) {
+    console.error("Create offer error:", error.message);
+    return res.status(400).json({ message: error.message || "Unable to create offer." });
+  }
+});
+
+app.put("/api/admin/offers/:id", verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid offer ID." });
+    }
+
+    const allowedFields = [
+      "title", "description", "imageUrl", "discountType", "discountValue",
+      "category", "ctaText", "isActive", "startDate", "endDate", "displayOrder",
+    ];
+    const updates = {};
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+        updates[field] = req.body[field];
+      }
+    }
+
+    if (
+      updates.discountType !== undefined &&
+      !["percentage", "fixed"].includes(updates.discountType)
+    ) {
+      return res.status(400).json({ message: "Invalid discount type." });
+    }
+    if (
+      updates.discountValue !== undefined &&
+      (!Number.isFinite(updates.discountValue) || updates.discountValue <= 0)
+    ) {
+      return res.status(400).json({ message: "Invalid discount value." });
+    }
+    const existingOffer = await Offer.findById(req.params.id);
+    if (!existingOffer) {
+      return res.status(404).json({ message: "Offer not found." });
+    }
+
+    const effectiveDiscountType = updates.discountType ?? existingOffer.discountType;
+    const effectiveDiscountValue = updates.discountValue ?? existingOffer.discountValue;
+
+    if (
+      effectiveDiscountType === "percentage" &&
+      effectiveDiscountValue > 100
+    ) {
+      return res.status(400).json({ message: "Percentage discount cannot exceed 100." });
+    }
+
+    if (
+      (updates.startDate !== undefined && !updates.startDate) ||
+      (updates.endDate !== undefined && !updates.endDate)
+    ) {
+      return res.status(400).json({ message: "Valid start and end dates are required." });
+    }
+
+    const effectiveStartDate = new Date(
+      updates.startDate !== undefined ? updates.startDate : existingOffer.startDate
+    );
+    const effectiveEndDate = new Date(
+      updates.endDate !== undefined ? updates.endDate : existingOffer.endDate
+    );
+
+    if (
+      Number.isNaN(effectiveStartDate.getTime()) ||
+      Number.isNaN(effectiveEndDate.getTime()) ||
+      effectiveEndDate <= effectiveStartDate
+    ) {
+      return res.status(400).json({ message: "End date must be after start date, and both dates must be valid." });
+    }
+
+    const offer = await Offer.findByIdAndUpdate(
+      req.params.id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!offer) return res.status(404).json({ message: "Offer not found." });
+    return res.status(200).json({ message: "Offer updated successfully.", offer });
+  } catch (error) {
+    console.error("Update offer error:", error.message);
+    return res.status(400).json({ message: error.message || "Unable to update offer." });
+  }
+});
+
+app.patch("/api/admin/offers/:id/status", verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id) ||
+        typeof req.body.isActive !== "boolean") {
+      return res.status(400).json({ message: "Invalid offer status request." });
+    }
+
+    const offer = await Offer.findByIdAndUpdate(
+      req.params.id,
+      { $set: { isActive: req.body.isActive } },
+      { new: true, runValidators: true }
+    );
+
+    if (!offer) return res.status(404).json({ message: "Offer not found." });
+    return res.status(200).json({ message: "Offer status updated.", offer });
+  } catch (error) {
+    console.error("Offer status update error:", error.message);
+    return res.status(400).json({ message: "Unable to update offer status." });
+  }
+});
+
+app.delete("/api/admin/offers/:id", verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid offer ID." });
+    }
+
+    const offer = await Offer.findByIdAndDelete(req.params.id);
+    if (!offer) return res.status(404).json({ message: "Offer not found." });
+    return res.status(200).json({ message: "Offer deleted successfully." });
+  } catch (error) {
+    console.error("Delete offer error:", error.message);
+    return res.status(500).json({ message: "Unable to delete offer." });
   }
 });
 

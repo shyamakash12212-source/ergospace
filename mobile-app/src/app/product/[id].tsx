@@ -277,6 +277,7 @@ export default function ProductDetailsScreen() {
               source={{ uri: activeImage }}
               style={styles.productImage}
               resizeMode="contain"
+              alt={product.name || 'Product image'}
             />
           ) : (
             <Text style={styles.placeholder}>🪑</Text>
@@ -304,6 +305,7 @@ export default function ProductDetailsScreen() {
                   source={{ uri: image }}
                   style={styles.thumbnailImage}
                   resizeMode="contain"
+                  alt={`${product.name || 'Product'} image ${index + 1}`}
                 />
               </TouchableOpacity>
             ))}
@@ -513,6 +515,7 @@ export default function ProductDetailsScreen() {
                         source={{ uri: item.image }}
                         style={styles.relatedImage}
                         resizeMode="contain"
+                        alt={item.name || 'Related product'}
                       />
                     ) : (
                       <View style={[styles.relatedImage, styles.relatedPlaceholder]}>

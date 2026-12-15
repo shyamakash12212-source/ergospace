@@ -38,7 +38,7 @@ export default function LoginScreen() {
     try {
       setLoading(true);
 
-      const result = await customerLogin(phone, password);
+      await customerLogin(phone, password);
 
       router.replace(
         returnTo === 'checkout'
@@ -130,7 +130,7 @@ export default function LoginScreen() {
 
       <View style={styles.signupRow}>
         <Text style={styles.normalText}>
-          Don't have an account?{' '}
+          Don&apos;t have an account?{' '}
         </Text>
         <Text
           style={styles.link}

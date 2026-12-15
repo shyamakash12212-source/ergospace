@@ -130,6 +130,7 @@ export default function CompareScreen() {
       <View style={styles.imageContainer}>
         {image ? (
           <Image
+            alt="Product image"
             source={{ uri: image }}
             style={styles.productImage}
             contentFit="contain"

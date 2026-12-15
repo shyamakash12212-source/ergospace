@@ -1,10 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import ergoSpaceLogo from '../../../assets/images/ergospace-logo.webp';
+import { CircleHelp, Headset, Info, LogOut, Package, ShoppingCart, UserRound } from 'lucide-react-native';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,12 +19,14 @@ import {
 import { useCart } from '../../context/CartContext';
 import {
   getProducts,
+  getOffers,
   getProductReviews,
   getCustomerToken,
   getCustomerProfile,
   removeCustomerToken,
   Customer,
   Product,
+  Offer,
 } from '../../services/api';
 
 const CATEGORIES = [
@@ -30,6 +35,39 @@ const CATEGORIES = [
   { name: 'Desk Accessories', icon: '🖥️', filter: 'desk' },
   { name: 'Mouse & Wrist Support', icon: '🖱️', filter: 'wrist' },
   { name: 'Monitor Risers', icon: '🖥️', filter: 'monitor' },
+];
+
+const HERO_SLIDES = [
+  {
+    category: 'Laptop Stands',
+    image: 'https://images.unsplash.com/photo-1752223638233-4c9545333f89?auto=format&fit=crop&w=1000&q=85',
+    benefit: 'Bring your screen closer to eye level and create a more comfortable viewing position.',
+    headline: 'A better view. A better workspace.',
+  },
+  {
+    category: 'Ergonomic Chairs',
+    image: 'https://images.unsplash.com/photo-1758607010203-d6b7f6ec9262?auto=format&fit=crop&w=1000&q=85',
+    benefit: 'Support a comfortable sitting position throughout your workday.',
+    headline: 'Make comfort part of your workday.',
+  },
+  {
+    category: 'Desk Accessories',
+    image: 'https://images.unsplash.com/photo-1777917845221-f92884c1b61b?auto=format&fit=crop&w=1000&q=85',
+    benefit: 'Keep everyday essentials organised and make your desk work better for you.',
+    headline: 'A clear desk. A focused mind.',
+  },
+  {
+    category: 'Mouse & Wrist Support',
+    image: 'https://images.unsplash.com/photo-1707858023897-a64ca9cc94e9?auto=format&fit=crop&w=1000&q=85',
+    benefit: 'Add comfortable support for everyday mouse and keyboard use.',
+    headline: 'Give your hands a little more support.',
+  },
+  {
+    category: 'Monitor Risers',
+    image: 'https://images.unsplash.com/photo-1638881902145-52476ebb210f?auto=format&fit=crop&w=1000&q=85',
+    benefit: 'Raise your monitor to help create a more comfortable screen position.',
+    headline: 'Bring your screen to a better height.',
+  },
 ];
 
 const WHY_ERGOSPACE = [
@@ -63,6 +101,8 @@ export default function HomeScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [heroIndex, setHeroIndex] = useState(0);
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [adminOfferIndex, setAdminOfferIndex] = useState(0);
+  const [adminOffers, setAdminOffers] = useState<Offer[]>([]);
   const [reviewSummaries, setReviewSummaries] = useState<
     Record<string, { averageRating: number; totalReviews: number }>
   >({});
@@ -72,6 +112,46 @@ export default function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  const heroPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 12 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dx < -40) {
+            setHeroIndex((current) => (current + 1) % HERO_SLIDES.length);
+          } else if (gesture.dx > 40) {
+            setHeroIndex((current) =>
+              (current - 1 + HERO_SLIDES.length) % HERO_SLIDES.length
+            );
+          }
+        },
+      }),
+    []
+  );
+
+  const offerPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          adminOffers.length > 1 &&
+          Math.abs(gesture.dx) > 12 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          if (adminOffers.length <= 1) return;
+          if (gesture.dx < -40) {
+            setAdminOfferIndex((current) => (current + 1) % adminOffers.length);
+          } else if (gesture.dx > 40) {
+            setAdminOfferIndex((current) =>
+              (current - 1 + adminOffers.length) % adminOffers.length
+            );
+          }
+        },
+      }),
+    [adminOffers.length]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -114,8 +194,16 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    let active = true;
+    getProducts()
+      .then((data) => { if (active) setProducts(data); })
+      .catch((err) => {
+        console.error('Home product loading error:', err);
+        if (active) setError('Unable to load products right now. Please try again.');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const filteredProducts = useMemo(() => {
     return products
@@ -170,11 +258,6 @@ export default function HomeScreen() {
       });
   }, [products, search, selectedCategory]);
 
-  const heroProducts = useMemo(
-    () => products.filter((product) => Boolean(product.image || product.images?.length)).slice(0, 4),
-    [products]
-  );
-
   const visibleFeaturedProducts = useMemo(() => {
     if (!filteredProducts.length) return [];
     const count = Math.min(4, filteredProducts.length);
@@ -185,20 +268,36 @@ export default function HomeScreen() {
   }, [filteredProducts, featuredIndex]);
 
   useEffect(() => {
-    setHeroIndex(0);
-  }, [heroProducts.length]);
-
-  useEffect(() => {
-    if (heroProducts.length <= 1) return;
     const timer = setInterval(() => {
-      setHeroIndex((current) => (current + 1) % heroProducts.length);
+      setHeroIndex((current) => (current + 1) % HERO_SLIDES.length);
     }, 4000);
     return () => clearInterval(timer);
-  }, [heroProducts.length]);
+  }, []);
 
   useEffect(() => {
-    setFeaturedIndex(0);
-  }, [search, selectedCategory]);
+    let active = true;
+
+    getOffers().then((offers) => {
+      if (active) {
+        setAdminOffers(offers.filter((offer) => offer.isActive));
+        setAdminOfferIndex(0);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (adminOffers.length <= 1) return;
+
+    const timer = setInterval(() => {
+      setAdminOfferIndex((current) => (current + 1) % adminOffers.length);
+    }, 5000);
+
+    return () => clearInterval(timer);
+  }, [adminOffers.length]);
 
   useEffect(() => {
     if (filteredProducts.length <= 4) return;
@@ -292,15 +391,6 @@ export default function HomeScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* ANNOUNCEMENT BAR */}
-      <View style={styles.announcementBar}>
-        <Text style={styles.announcementText}>🚚 Free Shipping above ₹2000</Text>
-        <Text style={styles.announcementText}>🛡️ 30-Day Money-Back Guarantee</Text>
-        <TouchableOpacity onPress={() => router.push('/contact')}>
-          <Text style={styles.announcementLink}>🎧 24/7 Support</Text>
-        </TouchableOpacity>
-      </View>
-
       {/* HEADER */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity
@@ -308,14 +398,19 @@ export default function HomeScreen() {
           onPress={() => {
             setSelectedCategory('All');
             setSearch('');
+            setFeaturedIndex(0);
           }}
           activeOpacity={0.8}
         >
           <Image
-            source={require('../../../assets/images/ergospace-logo.webp')}
+            source={ergoSpaceLogo}
+            alt="ErgoSpace logo"
             style={styles.logo}
             resizeMode="contain"
           />
+          <Text style={styles.headerTagline}>
+            WORK BETTER.{"\n"}FEEL BETTER.
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.headerActions}>
@@ -360,12 +455,12 @@ export default function HomeScreen() {
 
               <View style={styles.accountMenuLinks}>
                 {([
-                  { icon: '👤', label: 'My Profile', route: '/account' },
-                  { icon: '📦', label: 'My Orders', route: '/orders' },
-                  { icon: '🛒', label: 'Shopping Cart', route: '/cart' },
-                  { icon: '🎧', label: 'Customer Support', route: '/contact' },
-                  { icon: 'ℹ️', label: 'About ErgoSpace', route: '/about' },
-                  { icon: '❓', label: 'FAQs', route: '/faq' },
+                  { icon: UserRound, label: 'My Profile', route: '/account' },
+                  { icon: Package, label: 'My Orders', route: '/orders' },
+                  { icon: ShoppingCart, label: 'Shopping Cart', route: '/cart' },
+                  { icon: Headset, label: 'Customer Support', route: '/contact' },
+                  { icon: Info, label: 'About ErgoSpace', route: '/about' },
+                  { icon: CircleHelp, label: 'FAQs', route: '/faq' },
                 ] as const).map((item) => (
                   <TouchableOpacity
                     key={item.label}
@@ -373,7 +468,7 @@ export default function HomeScreen() {
                     onPress={() => navigateFromAccountMenu(item.route)}
                     activeOpacity={0.75}
                   >
-                    <Text style={styles.accountMenuIcon}>{item.icon}</Text>
+                    <item.icon size={18} color="#2E7770" strokeWidth={1.8} />
                     <Text style={styles.accountMenuLabel}>{item.label}</Text>
                     <Text style={styles.accountMenuArrow}>›</Text>
                   </TouchableOpacity>
@@ -386,7 +481,7 @@ export default function HomeScreen() {
                 onPress={handleHomeLogout}
                 activeOpacity={0.75}
               >
-                <Text style={styles.accountMenuLogoutText}>↪  Sign Out</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><LogOut size={17} color="#B42318" strokeWidth={1.9} /><Text style={styles.accountMenuLogoutText}>Sign Out</Text></View>
               </TouchableOpacity>
             </>
           ) : (
@@ -430,134 +525,141 @@ export default function HomeScreen() {
           placeholder="Search ergonomic products..."
           placeholderTextColor="#87938F"
           value={search}
-          onChangeText={setSearch}
+          onChangeText={(value) => {
+            setSearch(value);
+            setFeaturedIndex(0);
+          }}
           returnKeyType="search"
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
+          <TouchableOpacity onPress={() => { setSearch(''); setFeaturedIndex(0); } }>
             <Text style={styles.clearSearch}>✕</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* HERO */}
-      <View style={styles.hero}>
-        <View style={styles.heroContent}>
-          <Text style={styles.heroLabel}>YOUR ERGONOMIC PARTNER</Text>
-
-          <Text style={styles.heroTitle}>
-            Work Better.{' '}
-            <Text style={styles.heroTitleAccent}>Feel Better.</Text>
-          </Text>
-
-          <Text style={styles.heroDescription}>
-            Discover ergonomic desk accessories designed to help you work
-            comfortably, stay focused and build a better workspace.
-          </Text>
-
-          <View style={styles.heroButtons}>
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={openExplore}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.primaryButtonText}>Explore Products →</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => router.push('/about')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.secondaryButtonText}>Learn More</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.trustRow}>
-            <Text style={styles.trustText}>✓ Comfort focused</Text>
-            <Text style={styles.trustText}>✓ Quality selection</Text>
-            <Text style={styles.trustText}>✓ Easy shopping</Text>
-          </View>
-        </View>
-
-        <View style={styles.heroIllustration}>
-          {heroProducts.length > 0 ? (
+      {/* INTEGRATED HERO SLIDER */}
+      <View style={styles.hero} {...heroPanResponder.panHandlers}>
+        {(() => {
+          const slide = HERO_SLIDES[heroIndex % HERO_SLIDES.length];
+          return (
             <>
-              {(() => {
-                const product = heroProducts[heroIndex % heroProducts.length];
-                const imageUri = product.image || product.images?.[0];
-                return (
-                  <TouchableOpacity
-                    style={styles.heroSlide}
-                    onPress={() => openProduct(product._id)}
-                    activeOpacity={0.9}
-                  >
-                    {imageUri ? (
-                      <Image
-                        source={{ uri: imageUri }}
-                        style={styles.heroProductImage}
-                        resizeMode="contain"
-                      />
-                    ) : null}
-                    <Text style={styles.illustrationTitle}>{product.category}</Text>
-                    <Text style={styles.heroProductName} numberOfLines={2}>
-                      {product.name}
-                    </Text>
-                    <Text style={styles.illustrationDescription}>View Product →</Text>
-                  </TouchableOpacity>
-                );
-              })()}
-              {heroProducts.length > 1 && (
-                <View style={styles.heroSlideControls}>
-                  <TouchableOpacity
-                    style={styles.carouselArrow}
-                    onPress={() => setHeroIndex((current) =>
-                      (current - 1 + heroProducts.length) % heroProducts.length
-                    )}
-                  >
-                    <Text style={styles.carouselArrowText}>‹</Text>
-                  </TouchableOpacity>
-                  <View style={styles.carouselDots}>
-                    {heroProducts.map((product, index) => (
-                      <TouchableOpacity
-                        key={product._id}
-                        onPress={() => setHeroIndex(index)}
-                        style={[
-                          styles.carouselDot,
-                          index === heroIndex && styles.activeCarouselDot,
-                        ]}
-                      />
-                    ))}
-                  </View>
-                  <TouchableOpacity
-                    style={styles.carouselArrow}
-                    onPress={() => setHeroIndex((current) =>
-                      (current + 1) % heroProducts.length
-                    )}
-                  >
-                    <Text style={styles.carouselArrowText}>›</Text>
-                  </TouchableOpacity>
+              <Image
+                source={{ uri: slide.image }}
+                alt={slide.headline}
+                style={styles.heroBackground}
+                resizeMode="cover"
+              />
+              <View style={styles.heroTint} />
+
+              <TouchableOpacity
+                style={styles.heroSlide}
+                onPress={() => openCategory(slide.category)}
+                activeOpacity={0.9}
+                accessibilityLabel={`Explore ${slide.category}`}
+              >
+                <Text style={styles.heroSlideEyebrow}>
+                  YOUR ERGONOMIC PARTNER
+                </Text>
+                <Text style={styles.heroSlideHeading}>
+                  {slide.headline}
+                </Text>
+                <Text style={styles.heroSlideBenefit}>
+                  {slide.benefit}
+                </Text>
+                <View style={styles.heroSlideCategoryPill}>
+                  <Text style={styles.heroSlideCategoryText}>
+                    {slide.category}  →
+                  </Text>
                 </View>
-              )}
+                <Text style={styles.heroSlideHint}>
+                  Tap to explore this category
+                </Text>
+              </TouchableOpacity>
             </>
-          ) : (
-            <>
-              <Text style={styles.heroEmoji}>🪑</Text>
-              <Text style={styles.illustrationTitle}>
-                DESIGN YOUR COMFORTABLE WORKSPACE
-              </Text>
-              <Text style={styles.illustrationDescription}>
-                Small changes. Better workdays.
-              </Text>
-              <View style={styles.illustrationDecor}>
-                <Text style={styles.decorEmoji}>💻</Text>
-                <Text style={styles.decorEmoji}>🌿</Text>
-                <Text style={styles.decorEmoji}>✨</Text>
-              </View>
-            </>
-          )}
+          );
+        })()}
+
+        <View style={styles.heroSlideControls}>
+          <View style={styles.carouselDots}>
+            {HERO_SLIDES.map((slide, index) => (
+              <TouchableOpacity
+                key={slide.category}
+                onPress={() => setHeroIndex(index)}
+                style={[
+                  styles.carouselDot,
+                  index === heroIndex && styles.activeCarouselDot,
+                ]}
+                accessibilityLabel={`Show ${slide.category} slide`}
+              />
+            ))}
+          </View>
         </View>
       </View>
+
+      {/* ADMIN-MANAGED OFFERS */}
+      {adminOffers.length > 0 && (
+        <View style={styles.adminOfferSection}>
+          {(() => {
+            const offer = adminOffers[adminOfferIndex % adminOffers.length];
+            const discountLabel =
+              offer.discountType === 'percentage'
+                ? `${offer.discountValue}% OFF`
+                : `₹${offer.discountValue} OFF`;
+
+            return (
+              <View
+                style={styles.adminOfferCard}
+                {...offerPanResponder.panHandlers}
+              >
+                {offer.imageUrl ? (
+                  <Image
+                    source={{ uri: offer.imageUrl }}
+                    alt={`${offer.title} offer`}
+                    style={styles.adminOfferBackground}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <View style={styles.adminOfferTint} />
+
+                <View style={styles.adminOfferLayout}>
+                  <View style={styles.adminOfferContent}>
+                    <View style={styles.adminOfferDiscountPill}>
+                      <Text style={styles.adminOfferDiscount}>{discountLabel}</Text>
+                    </View>
+                    <Text style={styles.adminOfferTitle}>{offer.title}</Text>
+                    {!!offer.description && (
+                      <Text style={styles.adminOfferDescription}>{offer.description}</Text>
+                    )}
+                  </View>
+                  <TouchableOpacity style={styles.adminOfferCta} onPress={openExplore} activeOpacity={0.85}>
+                    <Text style={styles.adminOfferCtaText}>{offer.ctaText || 'Shop Now'}  →</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {adminOffers.length > 1 && (
+                  <View style={styles.adminOfferControls}>
+                    <View style={styles.adminOfferDots}>
+                      {adminOffers.map((item, index) => (
+                        <TouchableOpacity
+                          key={item._id}
+                          onPress={() => setAdminOfferIndex(index)}
+                          style={[
+                            styles.adminOfferDot,
+                            index === adminOfferIndex % adminOffers.length &&
+                              styles.adminOfferDotActive,
+                          ]}
+                          accessibilityLabel={`Show offer ${index + 1}`}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })()}
+        </View>
+      )}
 
       {/* CATEGORIES */}
       <View style={styles.section}>
@@ -571,7 +673,11 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.categoryGrid}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryGrid}
+        >
           {CATEGORIES.map((category) => {
             const selected = selectedCategory === category.name;
 
@@ -585,18 +691,16 @@ export default function HomeScreen() {
                 onPress={() => openCategory(category.name)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.categoryIcon}>{category.icon}</Text>
                 <Text style={styles.categoryName}>{category.name}</Text>
-                <Text style={styles.categoryArrow}>Explore →</Text>
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
 
         {selectedCategory !== 'All' && (
           <TouchableOpacity
             style={styles.clearCategoryButton}
-            onPress={() => setSelectedCategory('All')}
+            onPress={() => { setSelectedCategory('All'); setFeaturedIndex(0); }}
           >
             <Text style={styles.clearCategoryText}>Show all featured products</Text>
           </TouchableOpacity>
@@ -645,6 +749,7 @@ export default function HomeScreen() {
               onPress={() => {
                 setSearch('');
                 setSelectedCategory('All');
+                setFeaturedIndex(0);
                 openExplore();
               }}
             >
@@ -692,6 +797,7 @@ export default function HomeScreen() {
                         {imageUri ? (
                           <Image
                             source={{ uri: imageUri }}
+                            alt={product.name}
                             style={styles.productImage}
                             resizeMode="contain"
                           />
@@ -802,7 +908,8 @@ export default function HomeScreen() {
       {/* FOOTER */}
       <View style={styles.footer}>
         <Image
-          source={require('../../../assets/images/ergospace-logo.webp')}
+          source={ergoSpaceLogo}
+          alt=""
           style={styles.footerLogo}
           resizeMode="contain"
         />
@@ -905,12 +1012,24 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     flex: 1,
+    minWidth: 0,
     height: 48,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 4,
   },
   logo: {
-    width: 130,
-    height: 38,
+    width: 105,
+    height: 34,
+  },
+  headerTagline: {
+    flexShrink: 1,
+    color: '#123C3A',
+    fontSize: 8,
+    lineHeight: 12,
+    fontWeight: '600',
+    letterSpacing: 0.35,
   },
   headerActions: {
     flexDirection: 'row',
@@ -1100,38 +1219,313 @@ const styles = StyleSheet.create({
     fontSize: 17,
     padding: 5,
   },
+  offerSection: {
+    marginHorizontal: 16,
+    marginTop: 20,
+    marginBottom: 8,
+  },
+  offerCard: {
+    minHeight: 218,
+    padding: 16,
+    paddingBottom: 48,
+    borderRadius: 22,
+    backgroundColor: '#123C3A',
+    borderWidth: 1,
+    borderColor: '#2E7770',
+    flexDirection: 'row',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  offerCopy: {
+    flex: 1.1,
+    justifyContent: 'center',
+    paddingRight: 8,
+  },
+  offerEyebrow: {
+    color: '#F3BD7D',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 8,
+  },
+  offerTitle: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '800',
+  },
+  offerDescription: {
+    color: '#D5E5DC',
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 7,
+  },
+  offerProductName: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+    marginTop: 10,
+  },
+  offerPrice: {
+    color: '#F3BD7D',
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  offerButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#D99A55',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 20,
+    marginTop: 11,
+  },
+  offerButtonText: {
+    color: '#123C3A',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  offerImageArea: {
+    flex: 0.9,
+    minWidth: 105,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 17,
+    padding: 5,
+    marginLeft: 4,
+  },
+  offerImage: {
+    width: '100%',
+    height: 145,
+  },
+  offerControls: {
+    position: 'absolute',
+    left: 15,
+    right: 15,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  offerArrow: {
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offerArrowText: {
+    color: '#123C3A',
+    fontSize: 21,
+    lineHeight: 24,
+    fontWeight: '700',
+  },
+  offerDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  offerDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#6F9990',
+  },
+  offerDotActive: {
+    width: 19,
+    backgroundColor: '#D99A55',
+  },
+  adminOfferSection: {
+    marginTop: 14,
+    paddingHorizontal: 16,
+  },
+  adminOfferCard: {
+    minHeight: 166,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#123C3A',
+    borderWidth: 1,
+    borderColor: '#2E7770',
+    justifyContent: 'center',
+  },
+  adminOfferBackground: {
+    ...StyleSheet.absoluteFill,
+    width: '100%',
+    height: '100%',
+    opacity: 0.42,
+  },
+  adminOfferTint: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(18, 60, 58, 0.78)',
+  },
+  adminOfferLayout: {
+    minHeight: 164,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 23,
+    gap: 8,
+  },
+  adminOfferContent: {
+    flex: 1,
+    minWidth: 0,
+    maxWidth: '64%',
+  },
+  adminOfferDiscountPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#2E7770',
+    borderRadius: 22,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    marginBottom: 6,
+  },
+  adminOfferDiscount: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    lineHeight: 27,
+    fontWeight: '900',
+  },
+  adminOfferTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: '800',
+  },
+  adminOfferDescription: {
+    color: '#E0ECE6',
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 3,
+  },
+  adminOfferCta: {
+    alignSelf: 'center',
+    backgroundColor: '#D99A55',
+    borderRadius: 22,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+  },
+  adminOfferCtaText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  adminOfferControls: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adminOfferDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  adminOfferDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#6F9990',
+  },
+  adminOfferDotActive: {
+    width: 19,
+    backgroundColor: '#D99A55',
+  },
   hero: {
     marginHorizontal: 16,
-    padding: 20,
-    backgroundColor: '#E7F0EC',
-    borderRadius: 20,
+    minHeight: 315,
+    padding: 16,
+    paddingBottom: 13,
+    backgroundColor: '#123C3A',
+    borderRadius: 22,
     overflow: 'hidden',
+    justifyContent: 'space-between',
+  },
+  heroBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0.48,
+  },
+  heroTint: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(18, 60, 58, 0.58)',
+  },
+  heroSlideEyebrow: {
+    color: '#F3BD7D',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+    marginBottom: 15,
+  },
+  heroSlideHeading: {
+    color: '#FFFFFF',
+    fontSize: 27,
+    lineHeight: 33,
+    fontWeight: '800',
+    maxWidth: 290,
+  },
+  heroSlideBenefit: {
+    color: '#F0F6F2',
+    fontSize: 13,
+    lineHeight: 21,
+    marginTop: 13,
+    maxWidth: 290,
+  },
+  heroSlideCategoryPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#D99A55',
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: 20,
+    marginTop: 20,
+  },
+  heroSlideCategoryText: {
+    color: '#123C3A',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  heroSlideHint: {
+    color: '#E0ECE6',
+    fontSize: 10,
+    marginTop: 11,
   },
   heroContent: {
-    width: '100%',
+    flex: 0.9,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   heroLabel: {
-    color: '#2E7770',
+    color: '#F3BD7D',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.5,
     marginBottom: 12,
   },
   heroTitle: {
-    color: '#123C3A',
-    fontSize: 34,
-    lineHeight: 41,
+    color: '#FFFFFF',
+    fontSize: 23,
+    lineHeight: 28,
     fontWeight: '800',
   },
   heroTitleAccent: {
-    color: '#2E7770',
+    color: '#F3BD7D',
   },
   heroDescription: {
-    color: '#526A64',
-    fontSize: 14,
-    lineHeight: 22,
-    marginTop: 12,
-    maxWidth: 440,
+    color: '#D5E5DC',
+    fontSize: 10,
+    lineHeight: 16,
+    marginTop: 9,
   },
   heroButtons: {
     flexDirection: 'row',
@@ -1140,26 +1534,26 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   primaryButton: {
-    backgroundColor: '#123C3A',
+    backgroundColor: '#D99A55',
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderRadius: 9,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: '#123C3A',
     fontSize: 13,
     fontWeight: '700',
   },
   secondaryButton: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#B7CEC4',
+    borderColor: '#D5E5DC',
     paddingHorizontal: 15,
     paddingVertical: 13,
     borderRadius: 9,
   },
   secondaryButtonText: {
-    color: '#123C3A',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1170,32 +1564,33 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   trustText: {
-    color: '#45645B',
+    color: '#D5E5DC',
     fontSize: 10,
     fontWeight: '600',
   },
   heroIllustration: {
-    marginTop: 23,
-    minHeight: 165,
-    backgroundColor: '#D5E5DC',
+    flex: 1.1,
+    minWidth: 0,
+    minHeight: 245,
+    backgroundColor: 'transparent',
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 15,
+    padding: 2,
   },
   heroEmoji: {
     fontSize: 64,
     marginBottom: 7,
   },
   illustrationTitle: {
-    color: '#123C3A',
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,
     textAlign: 'center',
   },
   illustrationDescription: {
-    color: '#52716C',
+    color: '#D5E5DC',
     fontSize: 12,
     marginTop: 5,
   },
@@ -1205,17 +1600,21 @@ const styles = StyleSheet.create({
     marginTop: 11,
   },
   heroSlide: {
+    flex: 1,
     width: '100%',
-    alignItems: 'center',
+    minHeight: 235,
+    alignItems: 'flex-start',
     justifyContent: 'center',
+    paddingHorizontal: 5,
+    paddingVertical: 16,
   },
   heroProductImage: {
     width: '100%',
-    height: 145,
-    marginBottom: 10,
+    height: 180,
+    marginBottom: 7,
   },
   heroProductName: {
-    color: '#123C3A',
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '800',
     textAlign: 'center',
@@ -1223,10 +1622,9 @@ const styles = StyleSheet.create({
   },
   heroSlideControls: {
     width: '100%',
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 12,
+    justifyContent: 'center',
+    marginTop: 9,
   },
   carouselArrow: {
     width: 34,
@@ -1253,24 +1651,24 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#A8C2B6',
+    backgroundColor: '#6F9990',
   },
   activeCarouselDot: {
     width: 18,
-    backgroundColor: '#123C3A',
+    backgroundColor: '#D99A55',
   },
   decorEmoji: {
     fontSize: 18,
   },
   section: {
-    marginTop: 31,
+    marginTop: 26,
     paddingHorizontal: 18,
   },
   sectionHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 17,
+    marginBottom: 14,
     gap: 8,
   },
   headingTextContainer: {
@@ -1302,37 +1700,28 @@ const styles = StyleSheet.create({
   },
   categoryGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 11,
+    alignItems: 'stretch',
+    gap: 9,
+    paddingRight: 18,
   },
   categoryCard: {
-    width: '48%',
-    flexGrow: 1,
-    minHeight: 135,
-    padding: 15,
+    width: 125,
+    minHeight: 76,
+    padding: 12,
+    justifyContent: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E3ECE7',
-    borderRadius: 14,
+    borderRadius: 12,
   },
   categoryCardSelected: {
     borderColor: '#2E7770',
     backgroundColor: '#EAF3EF',
   },
-  categoryIcon: {
-    fontSize: 28,
-    marginBottom: 10,
-  },
   categoryName: {
     color: '#173B3A',
     fontSize: 13,
     fontWeight: '800',
-  },
-  categoryArrow: {
-    color: '#2E7770',
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: 9,
   },
   clearCategoryButton: {
     alignSelf: 'flex-start',

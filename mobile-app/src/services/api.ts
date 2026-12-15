@@ -22,6 +22,21 @@ export interface Product {
   }[];
 }
 
+export interface Offer {
+  _id: string;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  category?: string;
+  ctaText?: string;
+  isActive: boolean;
+  startDate?: string;
+  endDate?: string;
+  displayOrder?: number;
+}
+
 export interface OrderRequest {
   customer: {
     name: string;
@@ -428,4 +443,18 @@ export async function createProductReview(
   }
 
   return data;
+}
+
+
+export async function getOffers(): Promise<Offer[]> {
+  try {
+    const offersApiUrl = `${API_BASE_URL}/offers`;
+    const response = await fetch(offersApiUrl);
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data.offers) ? data.offers : [];
+  } catch (error) {
+    console.error('Failed to fetch offers:', error);
+    return [];
+  }
 }

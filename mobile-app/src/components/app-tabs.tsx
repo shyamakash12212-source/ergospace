@@ -1,6 +1,8 @@
 
 import { Tabs } from 'expo-router';
 import { Image, StyleSheet, Text } from 'react-native';
+import homeIcon from '../../assets/images/tabIcons/home.png';
+import exploreIcon from '../../assets/images/tabIcons/explore.png';
 
 export default function AppTabs() {
   return (
@@ -28,7 +30,8 @@ export default function AppTabs() {
           title: 'Home',
           tabBarIcon: ({ color }) => (
             <Image
-              source={require('@/assets/images/tabIcons/home.png')}
+              alt="Home"
+              source={homeIcon}
               style={[styles.icon, { tintColor: color }]}
             />
           ),
@@ -41,7 +44,8 @@ export default function AppTabs() {
           title: 'Explore',
           tabBarIcon: ({ color }) => (
             <Image
-              source={require('@/assets/images/tabIcons/explore.png')}
+              alt="Explore"
+              source={exploreIcon}
               style={[styles.icon, { tintColor: color }]}
             />
           ),

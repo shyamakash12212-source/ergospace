@@ -24,7 +24,11 @@ export default function AdminLogin() {
 
     try {
       const response = await fetch(
-        "https://ergospace-backend.onrender.com/api/admin/login",
+        `${
+          process.env.NODE_ENV === "development"
+            ? "http://localhost:5001"
+            : "https://ergospace-backend.onrender.com"
+        }/api/admin/login`,
         {
           method: "POST",
           headers: {
@@ -55,6 +59,7 @@ export default function AdminLogin() {
       const allowedDestinations = [
   "/admin/orders",
   "/admin/contacts",
+  "/admin/offers",
 ];
 
 const destination = allowedDestinations.includes(requestedNext || "")

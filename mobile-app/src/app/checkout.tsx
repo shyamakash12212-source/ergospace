@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { CartItem, useCart } from '../context/CartContext';
 import {
@@ -21,6 +22,16 @@ import {
 } from '../services/api';
 
 type PaymentMethod = 'UPI' | 'Card' | 'COD';
+
+type SavedAddress = {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
 
 export default function CheckoutScreen() {
   const router = useRouter();
@@ -35,6 +46,8 @@ export default function CheckoutScreen() {
   const [pincode, setPincode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [upiId, setUpiId] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isCheckingLogin, setIsCheckingLogin] = useState(true);
@@ -86,6 +99,46 @@ export default function CheckoutScreen() {
 
     loadCustomer();
   }, [router]);
+
+  useEffect(() => {
+    async function loadSavedPreferences() {
+      try {
+        const [addressesValue, paymentValue] = await Promise.all([
+          AsyncStorage.getItem('ergospace_saved_addresses'),
+          AsyncStorage.getItem('ergospace_preferred_payment'),
+        ]);
+
+        if (addressesValue) {
+          const parsed = JSON.parse(addressesValue);
+          if (Array.isArray(parsed)) {
+            setSavedAddresses(parsed);
+          }
+        }
+
+        if (
+          paymentValue === 'UPI' ||
+          paymentValue === 'Card' ||
+          paymentValue === 'COD'
+        ) {
+          setPaymentMethod(paymentValue);
+        }
+      } catch (error) {
+        console.error('Could not load saved checkout preferences:', error);
+      }
+    }
+
+    loadSavedPreferences();
+  }, []);
+
+  function selectSavedAddress(item: SavedAddress) {
+    setSelectedAddressId(item.id);
+    setName(item.name);
+    setPhone(item.phone);
+    setAddress(item.address);
+    setCity(item.city);
+    setState(item.state);
+    setPincode(item.pincode);
+  }
 
   const handlePlaceOrder = async () => {
     if (isSubmitting) return;
@@ -352,6 +405,33 @@ export default function CheckoutScreen() {
             maxLength={10}
           />
 
+          {savedAddresses.length > 0 && (
+            <View style={styles.savedAddressesSection}>
+              <Text style={styles.sectionTitle}>Choose a Saved Address</Text>
+              {savedAddresses.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.savedAddressOption,
+                    selectedAddressId === item.id && styles.savedAddressSelected,
+                  ]}
+                  onPress={() => selectSavedAddress(item)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.savedAddressName}>{item.name}</Text>
+                  <Text style={styles.savedAddressText}>{item.phone}</Text>
+                  <Text style={styles.savedAddressText}>{item.address}</Text>
+                  <Text style={styles.savedAddressText}>
+                    {item.city}, {item.state} - {item.pincode}
+                  </Text>
+                  <Text style={styles.savedAddressAction}>
+                    {selectedAddressId === item.id ? 'Selected' : 'Use this address'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
           <Text style={styles.label}>Street Address</Text>
           <TextInput
             style={[styles.input, styles.addressInput]}
@@ -560,6 +640,39 @@ const styles = StyleSheet.create({
   addressInput: {
     height: 90,
     textAlignVertical: 'top',
+  },
+  savedAddressesSection: {
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  savedAddressOption: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCE8E3',
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 10,
+  },
+  savedAddressSelected: {
+    borderColor: '#2E7770',
+    backgroundColor: '#F0F7F4',
+  },
+  savedAddressName: {
+    color: '#123C3A',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 5,
+  },
+  savedAddressText: {
+    color: '#52645C',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  savedAddressAction: {
+    color: '#2E7770',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 8,
   },
   sectionTitle: {
     fontSize: 20,

@@ -58,15 +58,27 @@ export default function ExploreScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [reviews, setReviews] = useState<Record<string, ReviewSummary>>({});
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
+  const category =
+    typeof params.category === 'string' &&
+    CATEGORIES.includes(params.category)
+      ? params.category
+      : 'All';
+
+  const setCategory = (nextCategory: string) => {
+    router.setParams({
+      category: nextCategory === 'All' ? undefined : nextCategory,
+    });
+  };
   const [sort, setSort] = useState('featured');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadProducts = async () => {
+  const loadProducts = async (showLoading = false) => {
     try {
-      setLoading(true);
-      setError('');
+      if (showLoading) {
+        setLoading(true);
+        setError('');
+      }
       const data = await getProducts();
       setProducts(data);
     } catch (err) {
@@ -78,27 +90,27 @@ export default function ExploreScreen() {
   };
 
   useEffect(() => {
-    loadProducts();
+    let active = true;
+
+    getProducts()
+      .then((data) => {
+        if (active) setProducts(data);
+      })
+      .catch((err) => {
+        console.error('Explore loading error:', err);
+        if (active) setError('Unable to load products. Please try again.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    const selected = params.category;
-    const valid = CATEGORIES.filter((item) => item !== 'All');
-
-    setCategory(
-      typeof selected === 'string' && valid.includes(selected)
-        ? selected
-        : 'All'
-    );
-  }, [params.category]);
-
-  useEffect(() => {
     let active = true;
-
-    if (products.length === 0) {
-      setReviews({});
-      return;
-    }
 
     const loadReviews = async () => {
       const results = await Promise.all(
@@ -327,7 +339,10 @@ export default function ExploreScreen() {
           ) : error ? (
             <View style={styles.center}>
               <Text style={styles.error}>{error}</Text>
-              <TouchableOpacity style={styles.retry} onPress={loadProducts}>
+              <TouchableOpacity
+                style={styles.retry}
+                onPress={() => loadProducts(true)}
+              >
                 <Text style={styles.retryText}>Try Again</Text>
               </TouchableOpacity>
             </View>
@@ -361,6 +376,7 @@ export default function ExploreScreen() {
                       {product.image ? (
                         <Image
                           source={{ uri: product.image }}
+                          alt={product.name || 'Product image'}
                           style={styles.image}
                           resizeMode="contain"
                         />

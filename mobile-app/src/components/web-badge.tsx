@@ -1,5 +1,8 @@
 import { version } from 'expo/package.json';
 import { Image } from 'expo-image';
+import type { ImageSource } from 'expo-image';
+import ExpoBadge from '@/assets/images/expo-badge.png';
+import ExpoBadgeWhite from '@/assets/images/expo-badge-white.png';
 import { useColorScheme, StyleSheet } from 'react-native';
 
 import { ThemedText } from './themed-text';
@@ -18,10 +21,11 @@ export function WebBadge() {
       <Image
         source={
           scheme === 'dark'
-            ? require('@/assets/images/expo-badge-white.png')
-            : require('@/assets/images/expo-badge.png')
+            ? (ExpoBadgeWhite as ImageSource)
+            : (ExpoBadge as ImageSource)
         }
         style={styles.badgeImage}
+        alt="Expo badge"
       />
     </ThemedView>
   );

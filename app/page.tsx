@@ -3,6 +3,21 @@
 
 import { useEffect, useState } from "react";
 
+type Offer = {
+  _id: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  category: string;
+  ctaText: string;
+  isActive: boolean;
+  startDate: string;
+  endDate: string;
+  displayOrder: number;
+};
+
 type Product = {
   _id: string;
   name: string;
@@ -25,10 +40,66 @@ const categories = [
   { name: "Monitor Risers", icon: "🖥️" },
 ];
 
+const HERO_SLIDES = [
+  {
+    category: "Laptop Stands",
+    image: "https://images.unsplash.com/photo-1752223638233-4c9545333f89?auto=format&fit=crop&w=1000&q=85",
+    benefit: "Bring your screen closer to eye level and create a more comfortable viewing position.",
+    headline: "A better view. A better workspace.",
+  },
+  {
+    category: "Ergonomic Chairs",
+    image: "https://images.unsplash.com/photo-1758607010203-d6b7f6ec9262?auto=format&fit=crop&w=1000&q=85",
+    benefit: "Support a comfortable sitting position throughout your workday.",
+    headline: "Make comfort part of your workday.",
+  },
+  {
+    category: "Desk Accessories",
+    image: "https://images.unsplash.com/photo-1777917845221-f92884c1b61b?auto=format&fit=crop&w=1000&q=85",
+    benefit: "Keep everyday essentials organised and make your desk work better for you.",
+    headline: "A clear desk. A focused mind.",
+  },
+  {
+    category: "Mouse & Wrist Support",
+    image: "https://images.unsplash.com/photo-1707858023897-a64ca9cc94e9?auto=format&fit=crop&w=1000&q=85",
+    benefit: "Add comfortable support for everyday mouse and keyboard use.",
+    headline: "Give your hands a little more support.",
+  },
+  {
+    category: "Monitor Risers",
+    image: "https://images.unsplash.com/photo-1638881902145-52476ebb210f?auto=format&fit=crop&w=1000&q=85",
+    benefit: "Raise your monitor to help create a more comfortable screen position.",
+    headline: "Bring your screen to a better height.",
+  },
+];
+
 const API_URL = "https://ergospace-backend.onrender.com/api/products";
+
+
+function AccountMenuIcon({ name }: { name: string }) {
+  const common = {
+    width: 19, height: 19, viewBox: "0 0 24 24",
+    fill: "none", stroke: "currentColor", strokeWidth: 1.8,
+    strokeLinecap: "round" as const, strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+  return (
+    <svg {...common}>
+      {name === "user" && <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.2 3.2-5 7-5s6.3 1.8 7 5" /></>}
+      {name === "package" && <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.3 7.6 7.7 4.3 7.7-4.3M12 12v9M8 5.2l8 4.5" /></>}
+      {name === "cart" && <><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /><path d="M2.5 3h2l2.7 12.2a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 2-1.6L21 8H6" /></>}
+      {name === "headset" && <><path d="M3 13v-2a9 9 0 0 1 18 0v2" /><rect x="3" y="12" width="4" height="7" rx="2" /><rect x="17" y="12" width="4" height="7" rx="2" /><path d="M17 20c-1 1-2.5 1-5 1" /></>}
+      {name === "info" && <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>}
+      {name === "help" && <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.2 1-1.8 1.3-1.8 2.7M12 17h.01" /></>}
+      {name === "logout" && <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>}
+    </svg>
+  );
+}
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [adminOffers, setAdminOffers] = useState<Offer[]>([]);
+  const [adminOfferIndex, setAdminOfferIndex] = useState(0);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -150,16 +221,55 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (heroProducts.length <= 1) return;
+    let cancelled = false;
+
+    const fetchAdminOffers = async () => {
+      try {
+        const response = await fetch(
+          process.env.NODE_ENV === "development"
+            ? "http://localhost:5001/api/offers"
+            : "https://ergospace-backend.onrender.com/api/offers"
+        );
+        if (!response.ok) return;
+
+        const data = await response.json();
+        if (!cancelled) {
+          setAdminOffers(
+            Array.isArray(data.offers) ? data.offers : []
+          );
+        }
+      } catch {
+        if (!cancelled) setAdminOffers([]);
+      }
+    };
+
+    fetchAdminOffers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (adminOffers.length <= 1) return;
 
     const interval = window.setInterval(() => {
-      setHeroIndex((current) => (current + 1) % heroProducts.length);
-    }, 4000);
+      setAdminOfferIndex(
+        (current) => (current + 1) % adminOffers.length
+      );
+    }, 5000);
 
     return () => window.clearInterval(interval);
-  }, [products]);
+  }, [adminOffers.length]);
 
-  const addToCart = (product: Product) => {
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setHeroIndex((current) => (current + 1) % HERO_SLIDES.length);
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+const addToCart = (product: Product) => {
     try {
       const savedCart = localStorage.getItem("ergospace-cart");
       const cart = savedCart ? JSON.parse(savedCart) : [];
@@ -211,10 +321,6 @@ export default function Home() {
     }
   };
 
-  const heroProducts = products
-    .filter((product) => Boolean(product.image || product.images?.length))
-    .slice(0, 4);
-
   const filteredProducts = products.filter((product) => {
     const keyword = search.trim().toLowerCase();
 
@@ -250,17 +356,6 @@ export default function Home() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#f8f9f7] text-[#173b3a]">
-      {/* TOP ANNOUNCEMENT BAR */}
-      <div className="bg-[#123C3A] px-4 py-2 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[10px] font-medium sm:text-xs">
-          <span>🚚 Free Shipping on Orders Above ₹2000</span>
-          <span>🛡️ 30-Day Money-Back Guarantee</span>
-          <a href="/contact" className="transition hover:text-[#F3BD7D]">
-            🎧 24/7 Customer Support
-          </a>
-        </div>
-      </div>
-
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-[#e7ede9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 md:px-10">
@@ -318,12 +413,12 @@ export default function Home() {
                       </div>
                       <div className="p-2">
                         {[
-                          ["👤", "My Profile", "/profile"],
-                          ["📦", "My Orders", "/my-orders"],
-                          ["🛒", "Shopping Cart", "/cart"],
-                          ["🎧", "Customer Support", "/contact"],
-                          ["ℹ️", "About ErgoSpace", "/about"],
-                          ["❓", "FAQs", "/faq"],
+                          ["user", "My Profile", "/profile"],
+                          ["package", "My Orders", "/my-orders"],
+                          ["cart", "Shopping Cart", "/cart"],
+                          ["headset", "Customer Support", "/contact"],
+                          ["info", "About ErgoSpace", "/about"],
+                          ["help", "FAQs", "/faq"],
                         ].map(([icon, label, href]) => (
                           <a
                             key={label}
@@ -331,7 +426,7 @@ export default function Home() {
                             onClick={() => setAccountOpen(false)}
                             className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#173B3A] transition hover:bg-[#F5FAF9] hover:text-[#2E7770]"
                           >
-                            <span className="w-6 text-center">{icon}</span>
+                            <span className="flex h-6 w-6 items-center justify-center text-[#2E7770]"><AccountMenuIcon name={icon} /></span>
                             {label}
                           </a>
                         ))}
@@ -345,7 +440,7 @@ export default function Home() {
                           }}
                           className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
                         >
-                          <span className="w-6 text-center">↪</span>
+                          <span className="flex h-6 w-6 items-center justify-center"><AccountMenuIcon name="logout" /></span>
                           Sign Out
                         </button>
                       </div>
@@ -470,142 +565,134 @@ export default function Home() {
         </div>
       )}
 
-      {/* HERO */}
-      <section className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_18%_15%,rgba(46,119,112,0.14),transparent_42%),linear-gradient(120deg,#F5FAF9_0%,#EAF5F0_52%,#F8F9F7_100%)] px-4 py-8 sm:px-6 sm:py-10 md:px-10 md:py-12">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-2 md:gap-12">
-          <div>
-            <span className="inline-flex rounded-full bg-[#edf4f1] px-4 py-2 text-xs font-semibold tracking-wide text-[#174c49]">
+      {/* HERO - mobile app category slider */}
+      <section className="px-4 pt-5 sm:px-6 sm:pt-8 md:px-10">
+        <div
+          className="relative mx-auto flex min-h-[315px] max-w-7xl flex-col justify-between overflow-hidden rounded-[22px] bg-[#123C3A] p-4 pb-5 shadow-sm sm:min-h-[350px] sm:p-7 md:min-h-[390px] md:p-9"
+          style={{
+            backgroundImage: `linear-gradient(rgba(18,60,58,0.68), rgba(18,60,58,0.68)), url("${HERO_SLIDES[heroIndex].image}")`,
+            backgroundPosition: "center",
+            backgroundSize: "cover",
+          }}
+        >
+          <div className="relative z-10 max-w-xl">
+            <p className="mb-4 text-[10px] font-extrabold tracking-[0.16em] text-[#F3BD7D]">
               YOUR ERGONOMIC PARTNER
-            </span>
-
-            <h1 className="mt-5 text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl md:text-6xl">
-              Work Better.
-              <br />
-              <span className="text-[#e9a15b]">Feel Better.</span>
-            </h1>
-
-            <p className="mt-5 max-w-lg text-sm leading-7 text-gray-600 sm:text-base">
-              Discover thoughtfully selected ergonomic desk accessories
-              designed to support a more comfortable, organised and productive workspace.
             </p>
-
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
-              <a
-                href="/products"
-                className="inline-flex items-center justify-center rounded-full bg-[#174c49] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#103b39] sm:text-base"
-              >
-                Explore Products →
-              </a>
-
-              <a
-                href="/about"
-                className="inline-flex items-center justify-center rounded-full border border-[#174c49] px-7 py-3.5 text-sm font-semibold text-[#174c49] transition hover:bg-[#edf4f1] sm:text-base"
-              >
-                Learn More
-              </a>
-            </div>
-
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-xs font-medium text-gray-500 sm:text-sm">
-              <span>✓ Thoughtfully selected products</span>
-              <span>✓ Easy and secure shopping</span>
-              <span>✓ Customer support</span>
-            </div>
+            <h1 className="max-w-lg text-[27px] font-extrabold leading-[1.22] text-white sm:text-4xl md:text-5xl">
+              {HERO_SLIDES[heroIndex].headline}
+            </h1>
+            <p className="mt-3 max-w-lg text-[13px] leading-[21px] text-[#F0F6F2] sm:text-sm sm:leading-6">
+              {HERO_SLIDES[heroIndex].benefit}
+            </p>
+            <a
+              href={`/products?category=${encodeURIComponent(HERO_SLIDES[heroIndex].category)}`}
+              className="mt-5 inline-flex rounded-full bg-[#D99A55] px-5 py-3 text-xs font-extrabold text-[#123C3A] transition hover:bg-[#F3BD7D]"
+            >
+              {HERO_SLIDES[heroIndex].category} →
+            </a>
+            <p className="mt-3 text-[10px] text-[#E0ECE6]">
+              Tap to explore this category
+            </p>
           </div>
 
-          <div className="hero-visual relative flex min-h-[260px] items-center justify-center overflow-hidden bg-[#EAF5F0] p-2 sm:min-h-[300px] sm:p-3 md:min-h-[340px]">
-            <div className="hero-orb hero-orb-one" />
-            <div className="hero-orb hero-orb-two" />
-
-            {heroProducts.length > 0 ? (
-              <div className="relative z-10 flex h-full w-full flex-col items-center justify-center text-center">
-                {(() => {
-                  const product = heroProducts[heroIndex % heroProducts.length];
-                  const image = product.image || product.images?.[0] || "";
-                  const keepWhiteBackground =
-                    /mouse/i.test(product.name) || /mouse/i.test(product.category);
-
-                  return (
-                    <>
-                      <div key={product._id} className="hero-product-image-wrap flex h-[180px] w-full items-center justify-center sm:h-[220px] md:h-[250px]">
-                        <img
-                          key={product._id}
-                          src={image}
-                          alt={product.name}
-                          className={`hero-product-image h-full w-full object-contain ${keepWhiteBackground ? "" : "mix-blend-multiply"}`}
-                        />
-                      </div>
-
-                      <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#2E7770]">
-                        {product.category}
-                      </p>
-                      <h2 className="mt-1 text-lg font-bold text-[#123C3A] sm:text-xl">
-                        {product.name}
-                      </h2>
-                      <a
-                        href={`/products/${product._id}`}
-                        className="mt-3 inline-flex rounded-full bg-[#174c49] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#103b39]"
-                      >
-                        View Product →
-                      </a>
-                    </>
-                  );
-                })()}
-
-                {heroProducts.length > 1 && (
-                  <>
-                    <div className="absolute left-1 top-1/2 flex -translate-y-1/2 items-center sm:left-2">
-                      <button
-                        type="button"
-                        aria-label="Previous hero product"
-                        onClick={() => setHeroIndex((current) => (current - 1 + heroProducts.length) % heroProducts.length)}
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE9E4] bg-white/90 text-lg shadow-md transition hover:bg-[#edf4f1] sm:h-11 sm:w-11"
-                      >
-                        ←
-                      </button>
-                    </div>
-
-                    <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center sm:right-2">
-                      <button
-                        type="button"
-                        aria-label="Next hero product"
-                        onClick={() => setHeroIndex((current) => (current + 1) % heroProducts.length)}
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#DCE9E4] bg-white/90 text-lg shadow-md transition hover:bg-[#edf4f1] sm:h-11 sm:w-11"
-                      >
-                        →
-                      </button>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-center gap-2">
-                      {heroProducts.map((product, index) => (
-                        <button
-                          key={product._id}
-                          type="button"
-                          aria-label={`Show hero product ${index + 1}`}
-                          aria-current={heroIndex === index ? "true" : undefined}
-                          onClick={() => setHeroIndex(index)}
-                          className={`h-2.5 rounded-full transition-all ${heroIndex === index ? "w-7 bg-[#174c49]" : "w-2.5 bg-[#b8cbc4] hover:bg-[#2E7770]"}`}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="relative z-10 text-center">
-                <p className="text-sm font-semibold text-[#174c49]">
-                  Discover your comfortable workspace
-                </p>
-                <p className="mt-2 text-xs text-gray-500">
-                  Product images will appear here when available.
-                </p>
-              </div>
-            )}
+          <div className="relative z-10 mt-5 flex items-center justify-center gap-2">
+            {HERO_SLIDES.map((slide, index) => (
+              <button
+                key={slide.category}
+                type="button"
+                aria-label={`Show ${slide.category} slide`}
+                aria-current={heroIndex === index ? "true" : undefined}
+                onClick={() => setHeroIndex(index)}
+                className={`h-2 rounded-full transition-all ${
+                  heroIndex === index
+                    ? "w-5 bg-[#D99A55]"
+                    : "w-2 bg-white/60 hover:bg-white"
+                }`}
+              />
+            ))}
           </div>
         </div>
       </section>
 
+      {/* ADMIN-MANAGED OFFER BANNER - compact mobile-app style */}
+      {adminOffers.length > 0 && (
+        <section className="px-4 pt-4 sm:px-6 sm:pt-5 md:px-10">
+          <div className="mx-auto max-w-7xl">
+            {(() => {
+              const offer = adminOffers[adminOfferIndex % adminOffers.length];
+              const discount =
+                offer.discountType === "percentage"
+                  ? `${offer.discountValue}% OFF`
+                  : `₹${offer.discountValue.toLocaleString("en-IN")} OFF`;
+              const categoryLink =
+                offer.category === "All Products"
+                  ? "/products"
+                  : `/products?category=${encodeURIComponent(offer.category)}`;
+
+              return (
+                <div
+                  key={offer._id}
+                  className="relative isolate min-h-[166px] overflow-hidden rounded-[22px] border border-[#2E7770] bg-[#123C3A] shadow-sm sm:min-h-[190px] md:min-h-[210px]"
+                  style={{
+                    backgroundImage: `linear-gradient(rgba(18,60,58,0.78), rgba(18,60,58,0.78)), url("${offer.imageUrl}")`,
+                    backgroundPosition: "center",
+                    backgroundSize: "cover",
+                  }}
+                >
+                  <div className="relative z-10 flex min-h-[164px] items-center justify-between gap-2 px-4 pb-8 pt-3 sm:min-h-[188px] sm:px-7 sm:pb-9 md:min-h-[208px] md:px-9">
+                    <div className="min-w-0 max-w-[64%]">
+                      <span className="mb-1.5 inline-flex rounded-full bg-[#2E7770] px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-white sm:text-[10px]">
+                        Limited Time Offer
+                      </span>
+                      <p className="text-[22px] font-black leading-[27px] text-white sm:text-3xl">
+                        {discount}
+                      </p>
+                      <h2 className="mt-1 line-clamp-2 text-base font-extrabold leading-5 text-white sm:text-xl sm:leading-6">
+                        {offer.title}
+                      </h2>
+                      {!!offer.description && (
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-[15px] text-[#E0ECE6] sm:text-xs sm:leading-5">
+                          {offer.description}
+                        </p>
+                      )}
+                    </div>
+                    <a
+                      href={categoryLink}
+                      className="shrink-0 self-center rounded-full bg-[#D99A55] px-3 py-2.5 text-[11px] font-extrabold text-white transition hover:bg-[#F3BD7D] sm:px-5 sm:text-xs"
+                    >
+                      {offer.ctaText || "Shop Now"} →
+                    </a>
+                  </div>
+
+                  {adminOffers.length > 1 && (
+                    <div className="absolute bottom-2 left-0 right-0 z-20 flex items-center justify-center gap-2">
+                      {adminOffers.map((item, index) => (
+                        <button
+                          key={item._id}
+                          type="button"
+                          aria-label={`Show promotion ${index + 1}`}
+                          aria-current={adminOfferIndex === index ? "true" : undefined}
+                          onClick={() => setAdminOfferIndex(index)}
+                          className={`h-2 rounded-full transition-all ${
+                            adminOfferIndex === index
+                              ? "w-5 bg-[#D99A55]"
+                              : "w-2 bg-[#6F9990]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </section>
+      )}
+
       {/* CATEGORIES */}
-      <section className="px-4 py-12 sm:px-6 sm:py-14 md:px-10">
+
+      <section className="px-4 py-10 sm:px-6 sm:py-14 md:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="flex items-end justify-between gap-4">
             <div>
@@ -617,30 +704,18 @@ export default function Home() {
               </h2>
             </div>
 
-            <a
-              href="/products"
-              className="shrink-0 text-xs font-semibold text-[#174c49] hover:underline sm:text-sm"
-            >
-              View All →
-            </a>
           </div>
 
-          <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+          <div className="mt-6 flex snap-x snap-mandatory flex-nowrap gap-3 overflow-x-auto pb-3 sm:mt-7 sm:gap-4">
             {categories.map((category) => (
               <a
                 key={category.name}
                 href={`/products?category=${encodeURIComponent(category.name)}`}
-                className="group rounded-3xl border border-[#E7EDE9] bg-white p-5 text-center shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-lg hover:shadow-[#123C3A]/10 sm:p-6"
+                className="group flex min-h-[76px] w-[125px] shrink-0 snap-start flex-col justify-center rounded-2xl border border-[#E7EDE9] bg-white p-3 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-lg hover:shadow-[#123C3A]/10 sm:min-h-[100px] sm:w-[160px] sm:p-5"
               >
-                <div className="text-3xl transition group-hover:scale-110 sm:text-4xl">
-                  {category.icon}
-                </div>
-                <h3 className="mt-3 text-sm font-semibold sm:mt-4 sm:text-base">
+                <h3 className="text-sm font-bold text-[#123C3A] sm:text-base">
                   {category.name}
                 </h3>
-                <p className="mt-2 text-xs text-gray-500">
-                  Explore collection →
-                </p>
               </a>
             ))}
           </div>
@@ -648,17 +723,17 @@ export default function Home() {
       </section>
 
       {/* FEATURED PRODUCTS */}
-      <section id="products" className="px-4 py-12 sm:px-6 sm:py-16 md:px-10">
+      <section id="products" className="px-4 py-10 sm:px-6 sm:py-14 md:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#e9a15b] sm:text-sm">
-              Handpicked for you
+              Our picks for your workspace
             </p>
             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
               Featured Products
             </h2>
             <p className="mt-3 text-sm text-gray-500 sm:text-base">
-              Upgrade your workspace with comfort-focused essentials.
+              Explore products selected for your everyday workspace.
             </p>
           </div>
 
@@ -739,11 +814,11 @@ export default function Home() {
               )}
             </div>
           ) : (
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-6 lg:grid-cols-4">
               {visibleFeaturedProducts.map((product) => (
                 <article
                   key={`${product._id}-${featuredIndex}`}
-                  className="featured-product-card overflow-hidden rounded-3xl border border-[#E7EDE9] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-xl hover:shadow-[#123C3A]/10"
+                  className="featured-product-card flex h-full flex-col overflow-hidden rounded-3xl border border-[#E7EDE9] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#2E7770]/40 hover:shadow-xl hover:shadow-[#123C3A]/10"
                 >
                   <a
                     href={`/products/${product._id}`}
@@ -764,7 +839,7 @@ export default function Home() {
                     </div>
                   </a>
 
-                  <div className="p-3 sm:p-5">
+                  <div className="flex flex-1 flex-col p-3 sm:p-5">
                     <p className="line-clamp-1 text-[10px] font-semibold uppercase tracking-wide text-[#e9a15b] sm:text-xs">
                       {product.category}
                     </p>
@@ -775,7 +850,7 @@ export default function Home() {
                       </h3>
                     </a>
 
-                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-gray-500 sm:text-sm sm:leading-6">
+                    <p className="mt-2 min-h-[2.5rem] line-clamp-2 text-xs leading-5 text-gray-500 sm:text-sm sm:leading-6">
                       {product.description}
                     </p>
 
@@ -801,7 +876,7 @@ export default function Home() {
                         </div>
                       )}
 
-                    <div className="mt-4">
+                    <div className="mt-auto pt-4">
                       <p className="text-base font-bold text-[#174c49] sm:text-lg">
                         ₹{product.price.toLocaleString("en-IN")}
                       </p>
@@ -841,7 +916,7 @@ export default function Home() {
       </section>
 
       {/* WHY ERGOSPACE */}
-      <section className="bg-gradient-to-r from-[#123C3A] to-[#205B55] px-4 py-9 text-white sm:px-6 sm:py-11 md:px-10">
+      <section className="bg-gradient-to-r from-[#123C3A] to-[#205B55] px-4 py-10 text-white sm:px-6 sm:py-14 md:px-10">
         <div className="mx-auto flex max-w-7xl flex-col gap-8 lg:flex-row lg:items-center lg:gap-10">
           <div className="shrink-0 text-center lg:w-56 lg:text-left">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#F3BD7D]">Why ErgoSpace</p>
@@ -866,7 +941,7 @@ export default function Home() {
       </section>
 
       {/* COMPARE CTA */}
-      <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10">
+      <section className="px-4 py-10 sm:px-6 sm:py-14 md:px-10">
         <div className="mx-auto max-w-7xl rounded-3xl bg-[#edf4f1] px-5 py-10 text-center sm:px-8 sm:py-12 md:px-16">
           <h2 className="text-2xl font-bold sm:text-3xl">
             Find What Works for You

@@ -106,45 +106,68 @@ export default function AccountScreen() {
         </View>
       )}
 
+      <Text style={styles.sectionTitle}>Account Settings</Text>
+
+      <TouchableOpacity
+        style={styles.linkCard}
+        onPress={() => router.push('/notifications')}
+      >
+        <Text style={styles.linkTitle}>Notifications</Text>
+        <Text style={styles.linkDescription}>
+          Manage your notification preferences.
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.linkCard}
+        onPress={() => router.push('/saved-addresses')}
+      >
+        <Text style={styles.linkTitle}>Saved Addresses</Text>
+        <Text style={styles.linkDescription}>
+          Manage your delivery addresses.
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.linkCard}
+        onPress={() => router.push('/saved-payments')}
+      >
+        <Text style={styles.linkTitle}>Saved Payments</Text>
+        <Text style={styles.linkDescription}>
+          Manage your preferred payment method.
+        </Text>
+      </TouchableOpacity>
+
       <Text style={styles.sectionTitle}>Help & Information</Text>
 
       <TouchableOpacity
         style={styles.linkCard}
         onPress={() => router.push('/faq')}
       >
-        <View>
-          <Text style={styles.linkTitle}>Frequently Asked Questions</Text>
-          <Text style={styles.linkDescription}>
-            Find answers about orders, returns and products.
-          </Text>
-        </View>
-        <Text style={styles.arrow}>›</Text>
+        <Text style={styles.linkTitle}>Frequently Asked Questions</Text>
+        <Text style={styles.linkDescription}>
+          Find answers about orders, returns and products.
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.linkCard}
         onPress={() => router.push('/contact')}
       >
-        <View>
-          <Text style={styles.linkTitle}>Contact Support</Text>
-          <Text style={styles.linkDescription}>
-            Send an enquiry to the ErgoSpace team.
-          </Text>
-        </View>
-        <Text style={styles.arrow}>›</Text>
+        <Text style={styles.linkTitle}>Contact Support</Text>
+        <Text style={styles.linkDescription}>
+          Send an enquiry to the ErgoSpace team.
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.linkCard}
         onPress={() => router.push('/about')}
       >
-        <View>
-          <Text style={styles.linkTitle}>About ErgoSpace</Text>
-          <Text style={styles.linkDescription}>
-            Learn about our story, mission and values.
-          </Text>
-        </View>
-        <Text style={styles.arrow}>›</Text>
+        <Text style={styles.linkTitle}>About ErgoSpace</Text>
+        <Text style={styles.linkDescription}>
+          Learn about our story, mission and values.
+        </Text>
       </TouchableOpacity>
 
       <Text style={styles.footer}>
@@ -264,9 +287,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   linkTitle: {
     color: '#123C3A',
@@ -278,11 +298,6 @@ const styles = StyleSheet.create({
     color: '#788782',
     fontSize: 12,
     lineHeight: 18,
-  },
-  arrow: {
-    color: '#2E7770',
-    fontSize: 27,
-    marginLeft: 10,
   },
   footer: {
     color: '#788782',

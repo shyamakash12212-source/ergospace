@@ -63,6 +63,7 @@ export default function CartScreen() {
               <View key={item.product._id} style={styles.cartCard}>
                 {item.product.image ? (
                   <Image
+                    alt={item.product.name}
                     source={{ uri: item.product.image }}
                     style={styles.productImage}
                   />

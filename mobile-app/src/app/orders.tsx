@@ -274,6 +274,7 @@ export default function OrdersScreen() {
                 source={{ uri: product.image }}
                 style={styles.productImage}
                 resizeMode="contain"
+                alt={product.name || 'Ordered product'}
               />
             ) : (
               <View style={styles.imagePlaceholder}>
