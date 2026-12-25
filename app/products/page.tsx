@@ -271,12 +271,8 @@ export default function ProductsPage() {
       <header className="sticky top-0 z-50 border-b border-[#E7EDE9] bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2">
-            <img
-              src="/ergospace-logo.webp"
-              alt="ErgoSpace"
-              className="h-12 w-12 object-contain"
-            />
-            <span className="text-xl font-bold text-[#123C3A]">ErgoSpace</span>
+
+            <span className="text-xl font-bold text-[#123C3A]">UnoDesk</span>
           </Link>
 
           <nav className="flex flex-wrap items-center gap-4 text-sm font-medium sm:gap-6">
@@ -298,7 +294,7 @@ export default function ProductsPage() {
       <section className="mx-auto max-w-7xl px-5 py-10 sm:px-6 sm:py-14">
         <div className="mb-10 text-center">
           <p className="text-sm font-semibold tracking-[0.2em] text-[#D99A55]">
-            ERGOSPACE COLLECTION
+            UNODESK COLLECTION
           </p>
           <h1 className="mt-3 text-3xl font-bold text-[#123C3A] sm:text-4xl">
             Browse &amp; Search
@@ -528,9 +524,9 @@ export default function ProductsPage() {
       )}
 
       <footer className="bg-[#123C3A] px-5 py-9 text-center text-white">
-        <p className="font-semibold">ErgoSpace</p>
+        <p className="font-semibold">UnoDesk</p>
         <p className="mt-2 text-sm text-[#E7EDE9]">
-          © 2026 ErgoSpace. Designed for better workspaces.
+          © 2026 UnoDesk. Designed for better workspaces.
         </p>
       </footer>
     </main>

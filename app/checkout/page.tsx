@@ -166,7 +166,7 @@ export default function CheckoutPage() {
       <header className="sticky top-0 z-40 border-b bg-white px-4 sm:px-6 py-4">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <Link href="/" className="text-xl sm:text-2xl font-bold text-[#234b3c] shrink-0">
-            ErgoSpace
+            UnoDesk
           </Link>
 
           <div className="text-[10px] sm:text-sm text-gray-500 text-right leading-5">

@@ -566,7 +566,7 @@ export default function CheckoutScreen() {
           </TouchableOpacity>
 
           <Text style={styles.note}>
-            Your order and product subtotal will be saved to the ErgoSpace
+            Your order and product subtotal will be saved to the UnoDesk
             database. Shipping is estimated in the app. Payment processing is
             not connected yet. Estimated delivery: 3–5 business days.
           </Text>

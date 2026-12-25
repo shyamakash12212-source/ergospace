@@ -81,7 +81,7 @@ export default function ContactPage() {
             Contact Us
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-gray-600 sm:text-base">
-            Have a question about an order, product, or your ErgoSpace
+            Have a question about an order, product, or your UnoDesk
             experience? Send us a message and our team will review your enquiry.
           </p>
         </section>

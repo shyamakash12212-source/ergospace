@@ -73,7 +73,7 @@ export default function OnboardingScreen() {
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
-        <Text style={styles.logo}>ErgoSpace</Text>
+        <Text style={styles.logo}>UnoDesk</Text>
 
         <TouchableOpacity
           onPress={finishOnboarding}
@@ -99,7 +99,7 @@ export default function OnboardingScreen() {
           <View style={styles.imageOverlay} />
 
           <View style={styles.imageTopLabel}>
-            <Text style={styles.imageLabel}>ERGOSPACE</Text>
+            <Text style={styles.imageLabel}>UNODESK</Text>
           </View>
 
           <View style={styles.imageBottom}>

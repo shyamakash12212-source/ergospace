@@ -61,7 +61,7 @@ export default function ProfilePage() {
             </div>
             <h1 className="mt-4 text-2xl font-bold">My Profile</h1>
             <p className="mt-2 text-sm text-white/75">
-              Your registered ErgoSpace account details.
+              Your registered UnoDesk account details.
             </p>
           </div>
 

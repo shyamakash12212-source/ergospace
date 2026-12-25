@@ -61,13 +61,13 @@ export default function AboutScreen() {
       </TouchableOpacity>
 
       <View style={styles.hero}>
-        <Text style={styles.brand}>About ErgoSpace</Text>
+        <Text style={styles.brand}>About UnoDesk</Text>
         <Text style={styles.heroTitle}>
           Better comfort. Better workspace. Better workdays.
         </Text>
         <Text style={styles.heroDescription}>
           We believe your workspace should support the way you work.
-          ErgoSpace brings thoughtful ergonomic products together to help
+          UnoDesk brings thoughtful ergonomic products together to help
           you create a comfortable and productive workspace.
         </Text>
 
@@ -107,7 +107,7 @@ export default function AboutScreen() {
         </Text>
         <Text style={styles.body}>
           We spend many hours at our desks, and the way a workspace is set
-          up can influence everyday comfort. ErgoSpace was created to make
+          up can influence everyday comfort. UnoDesk was created to make
           ergonomic essentials easier to discover, understand and choose.
         </Text>
       </View>
@@ -169,7 +169,7 @@ export default function AboutScreen() {
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.footerBrand}>ErgoSpace.</Text>
+        <Text style={styles.footerBrand}>UnoDesk.</Text>
         <Text style={styles.footerText}>
           Build a comfortable workspace. Make every workday better.
         </Text>
@@ -177,7 +177,7 @@ export default function AboutScreen() {
           Home  ·  Products  ·  Compare  ·  My Orders  ·  About
         </Text>
         <Text style={styles.copyright}>
-          © 2026 ErgoSpace. All rights reserved.
+          © 2026 UnoDesk. All rights reserved.
         </Text>
       </View>
     </ScrollView>

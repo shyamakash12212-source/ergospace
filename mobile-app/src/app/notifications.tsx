@@ -70,7 +70,7 @@ export default function NotificationsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <Text style={styles.brand}>ErgoSpace</Text>
+      <Text style={styles.brand}>UnoDesk</Text>
       <Text style={styles.title}>Notifications</Text>
       <Text style={styles.subtitle}>
         Choose which notification preferences you want to keep enabled.
@@ -98,7 +98,7 @@ export default function NotificationsScreen() {
           <View style={styles.textArea}>
             <Text style={styles.heading}>Offers and Promotions</Text>
             <Text style={styles.description}>
-              Preference for ErgoSpace offers and product announcements.
+              Preference for UnoDesk offers and product announcements.
             </Text>
           </View>
           <Switch

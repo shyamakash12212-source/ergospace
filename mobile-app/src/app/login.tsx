@@ -64,7 +64,7 @@ export default function LoginScreen() {
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.logo}>ErgoSpace</Text>
+      <Text style={styles.logo}>UnoDesk</Text>
 
       <Text style={styles.title}>Welcome Back!</Text>
       <Text style={styles.subtitle}>

@@ -434,7 +434,7 @@ refund: backendOrder.refund || {
       <header className="sticky top-0 z-40 border-b border-[#E7EDE9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link href="/" className="text-xl font-bold tracking-tight sm:text-2xl">
-            ErgoSpace
+            UnoDesk
           </Link>
 
           <nav className="flex items-center gap-3 text-sm font-medium sm:gap-6">
@@ -892,7 +892,7 @@ refund: backendOrder.refund || {
 
       {/* Footer */}
       <footer className="border-t border-[#E7EDE9] bg-white px-4 py-7 text-center">
-        <p className="font-semibold text-[#123C3A]">ErgoSpace</p>
+        <p className="font-semibold text-[#123C3A]">UnoDesk</p>
         <p className="mt-1 text-xs text-gray-500">
           Work Better. Live Smarter.
         </p>

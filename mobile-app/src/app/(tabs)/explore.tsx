@@ -223,7 +223,7 @@ export default function ExploreScreen() {
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <View style={styles.headerText}>
-              <Text style={styles.logo}>Explore ErgoSpace</Text>
+              <Text style={styles.logo}>Explore UnoDesk</Text>
               <Text style={styles.subtitle}>
                 Find the perfect products for your workspace.
               </Text>
@@ -458,9 +458,9 @@ export default function ExploreScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerTitle}>ErgoSpace</Text>
+          <Text style={styles.footerTitle}>UnoDesk</Text>
           <Text style={styles.footerText}>
-            © 2026 ErgoSpace. Designed for better workspaces.
+            © 2026 UnoDesk. Designed for better workspaces.
           </Text>
         </View>
       </ScrollView>

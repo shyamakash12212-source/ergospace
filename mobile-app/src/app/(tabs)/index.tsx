@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import ergoSpaceLogo from '../../../assets/images/ergospace-logo.webp';
 import { CircleHelp, Headset, Info, LogOut, Package, ShoppingCart, UserRound } from 'lucide-react-native';
 import {
   ActivityIndicator,
@@ -70,7 +69,7 @@ const HERO_SLIDES = [
   },
 ];
 
-const WHY_ERGOSPACE = [
+const WHY_UNODESK = [
   {
     icon: '🌿',
     title: 'Comfort Focused',
@@ -402,12 +401,7 @@ export default function HomeScreen() {
           }}
           activeOpacity={0.8}
         >
-          <Image
-            source={ergoSpaceLogo}
-            alt="ErgoSpace logo"
-            style={styles.logo}
-            resizeMode="contain"
-          />
+          <Text style={styles.brandName}>UnoDesk</Text>
           <Text style={styles.headerTagline}>
             WORK BETTER.{"\n"}FEEL BETTER.
           </Text>
@@ -449,7 +443,7 @@ export default function HomeScreen() {
                   {customer.name}
                 </Text>
                 <Text style={styles.accountMenuWelcome}>
-                  Welcome to ErgoSpace
+                  Welcome to UnoDesk
                 </Text>
               </View>
 
@@ -459,7 +453,7 @@ export default function HomeScreen() {
                   { icon: Package, label: 'My Orders', route: '/orders' },
                   { icon: ShoppingCart, label: 'Shopping Cart', route: '/cart' },
                   { icon: Headset, label: 'Customer Support', route: '/contact' },
-                  { icon: Info, label: 'About ErgoSpace', route: '/about' },
+                  { icon: Info, label: 'About UnoDesk', route: '/about' },
                   { icon: CircleHelp, label: 'FAQs', route: '/faq' },
                 ] as const).map((item) => (
                   <TouchableOpacity
@@ -487,7 +481,7 @@ export default function HomeScreen() {
           ) : (
             <View style={styles.accountMenuGuest}>
               <Text style={styles.accountMenuGuestTitle}>
-                Welcome to ErgoSpace
+                Welcome to UnoDesk
               </Text>
               <Text style={styles.accountMenuWelcome}>
                 Login to manage your account and orders.
@@ -510,7 +504,7 @@ export default function HomeScreen() {
                 style={styles.accountMenuAbout}
                 onPress={() => navigateFromAccountMenu('/about')}
               >
-                <Text style={styles.accountMenuLabel}>About ErgoSpace</Text>
+                <Text style={styles.accountMenuLabel}>About UnoDesk</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -544,13 +538,7 @@ export default function HomeScreen() {
           const slide = HERO_SLIDES[heroIndex % HERO_SLIDES.length];
           return (
             <>
-              <Image
-                source={{ uri: slide.image }}
-                alt={slide.headline}
-                style={styles.heroBackground}
-                resizeMode="cover"
-              />
-              <View style={styles.heroTint} />
+
 
               <TouchableOpacity
                 style={styles.heroSlide}
@@ -576,6 +564,12 @@ export default function HomeScreen() {
                   Tap to explore this category
                 </Text>
               </TouchableOpacity>
+              <Image
+                source={{ uri: slide.image }}
+                alt={slide.headline}
+                style={styles.heroBackground}
+                resizeMode="cover"
+              />
             </>
           );
         })()}
@@ -852,17 +846,17 @@ export default function HomeScreen() {
         )}
       </View>
 
-      {/* WHY ERGOSPACE */}
+      {/* WHY UNODESK */}
       <View style={styles.whySection}>
-        <Text style={styles.sectionEyebrow}>THE ERGOSPACE DIFFERENCE</Text>
-        <Text style={styles.sectionTitle}>Why ErgoSpace?</Text>
+        <Text style={styles.sectionEyebrow}>THE UNODESK DIFFERENCE</Text>
+        <Text style={styles.sectionTitle}>Why UnoDesk?</Text>
         <Text style={styles.sectionDescription}>
           Thoughtful workspace essentials to help make everyday work more
           comfortable and organised.
         </Text>
 
         <View style={styles.whyGrid}>
-          {WHY_ERGOSPACE.map((item) => (
+          {WHY_UNODESK.map((item) => (
             <View key={item.title} style={styles.whyCard}>
               <Text style={styles.whyIcon}>{item.icon}</Text>
               <Text style={styles.whyTitle}>{item.title}</Text>
@@ -894,25 +888,20 @@ export default function HomeScreen() {
         <Text style={styles.sectionEyebrow}>A BETTER WAY TO WORK</Text>
         <Text style={styles.aboutTitle}>Designed for Better Living</Text>
         <Text style={styles.aboutDescription}>
-          ErgoSpace brings together ergonomic workspace accessories that help
+          UnoDesk brings together ergonomic workspace accessories that help
           you create a more comfortable, organised and productive environment.
         </Text>
         <TouchableOpacity
           style={styles.aboutButton}
           onPress={() => router.push('/about')}
         >
-          <Text style={styles.aboutButtonText}>About ErgoSpace →</Text>
+          <Text style={styles.aboutButtonText}>About UnoDesk →</Text>
         </TouchableOpacity>
       </View>
 
       {/* FOOTER */}
       <View style={styles.footer}>
-        <Image
-          source={ergoSpaceLogo}
-          alt=""
-          style={styles.footerLogo}
-          resizeMode="contain"
-        />
+        <Text style={styles.footerBrand}>UnoDesk</Text>
         <Text style={styles.footerTagline}>Work Better. Feel Better.</Text>
 
         <View style={styles.footerDivider} />
@@ -966,7 +955,7 @@ export default function HomeScreen() {
 
         <View style={styles.footerDivider} />
         <Text style={styles.copyright}>
-          © 2026 ErgoSpace. All rights reserved.
+          © 2026 UnoDesk. All rights reserved.
         </Text>
       </View>
     </ScrollView>
@@ -979,7 +968,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5FAF9',
   },
   content: {
-    paddingBottom: 24,
+    paddingBottom: 120,
   },
   announcementBar: {
     paddingHorizontal: 12,
@@ -1018,6 +1007,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 4,
+  },
+  brandName: {
+    color: '#123C3A',
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -1,
+  },
+  footerBrand: {
+    color: '#FFFFFF',
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -1,
   },
   logo: {
     width: 105,
@@ -1343,7 +1344,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   adminOfferCard: {
-    minHeight: 166,
+    minHeight: 140,
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: '#123C3A',
@@ -1359,10 +1360,10 @@ const styles = StyleSheet.create({
   },
   adminOfferTint: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 60, 58, 0.78)',
+    backgroundColor: 'rgba(18, 60, 58, 0.65)',
   },
   adminOfferLayout: {
-    minHeight: 164,
+    minHeight: 138,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1435,70 +1436,63 @@ const styles = StyleSheet.create({
   },
   adminOfferDotActive: {
     width: 19,
-    backgroundColor: '#D99A55',
+    backgroundColor: '#2E7770',
   },
   hero: {
     marginHorizontal: 16,
-    minHeight: 315,
-    padding: 16,
-    paddingBottom: 13,
-    backgroundColor: '#123C3A',
-    borderRadius: 22,
+    padding: 14,
+    backgroundColor: '#F7F4EE',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#DCE9E4',
     overflow: 'hidden',
-    justifyContent: 'space-between',
   },
   heroBackground: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     width: '100%',
-    height: '100%',
-    opacity: 0.48,
+    height: 200,
+    borderRadius: 15,
   },
   heroTint: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(18, 60, 58, 0.58)',
   },
   heroSlideEyebrow: {
-    color: '#F3BD7D',
+    color: '#2E7770',
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1.6,
-    marginBottom: 15,
+    letterSpacing: 1.4,
+    marginBottom: 12,
   },
   heroSlideHeading: {
-    color: '#FFFFFF',
-    fontSize: 27,
-    lineHeight: 33,
-    fontWeight: '800',
-    maxWidth: 290,
+    color: '#123C3A',
+    fontFamily: 'serif',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
   },
   heroSlideBenefit: {
-    color: '#F0F6F2',
-    fontSize: 13,
-    lineHeight: 21,
-    marginTop: 13,
-    maxWidth: 290,
+    color: '#465B56',
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: 12,
   },
   heroSlideCategoryPill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#D99A55',
-    paddingHorizontal: 15,
-    paddingVertical: 11,
-    borderRadius: 20,
-    marginTop: 20,
+    backgroundColor: '#123C3A',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 24,
+    marginTop: 18,
   },
   heroSlideCategoryText: {
-    color: '#123C3A',
-    fontSize: 12,
-    fontWeight: '800',
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   heroSlideHint: {
-    color: '#E0ECE6',
+    color: '#687C75',
     fontSize: 10,
-    marginTop: 11,
+    marginTop: 9,
   },
   heroContent: {
     flex: 0.9,
@@ -1600,13 +1594,11 @@ const styles = StyleSheet.create({
     marginTop: 11,
   },
   heroSlide: {
-    flex: 1,
     width: '100%',
-    minHeight: 235,
     alignItems: 'flex-start',
     justifyContent: 'center',
-    paddingHorizontal: 5,
-    paddingVertical: 16,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
   },
   heroProductImage: {
     width: '100%',
@@ -1624,7 +1616,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 9,
+    marginTop: 5,
   },
   carouselArrow: {
     width: 34,
@@ -1655,7 +1647,7 @@ const styles = StyleSheet.create({
   },
   activeCarouselDot: {
     width: 18,
-    backgroundColor: '#D99A55',
+    backgroundColor: '#123C3A',
   },
   decorEmoji: {
     fontSize: 18,

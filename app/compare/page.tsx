@@ -97,7 +97,7 @@ export default function ComparePage() {
       <header className="sticky top-0 z-40 border-b border-[#E7EDE9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
           <a href="/" className="text-xl font-bold tracking-tight text-[#123C3A]">
-            ErgoSpace
+            UnoDesk
           </a>
 
           <nav className="flex items-center gap-4 text-sm font-medium sm:gap-7">
@@ -491,7 +491,7 @@ export default function ComparePage() {
 
       {/* Footer */}
       <footer className="mt-16 border-t border-[#E7EDE9] bg-white px-4 py-8 text-center">
-        <p className="font-semibold text-[#123C3A]">ErgoSpace</p>
+        <p className="font-semibold text-[#123C3A]">UnoDesk</p>
         <p className="mt-2 text-xs text-gray-500">
           Work Better. Live Smarter.
         </p>

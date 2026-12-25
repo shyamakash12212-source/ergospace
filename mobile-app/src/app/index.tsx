@@ -64,16 +64,16 @@ export default function IndexScreen() {
         ]}
       >
         <View style={styles.logoCircle}>
-          <Text style={styles.logoLetter}>E</Text>
+          <Text style={styles.logoLetter}>U</Text>
         </View>
 
         <Text style={styles.logo}>
-          Ergo<Text style={styles.logoAccent}>Space</Text>
+          Uno<Text style={styles.logoAccent}>Desk</Text>
         </Text>
 
         <View style={styles.line} />
 
-        <Text style={styles.welcome}>Welcome to ErgoSpace</Text>
+        <Text style={styles.welcome}>Welcome to UnoDesk</Text>
 
         <Text style={styles.tagline}>
           Create a workspace that feels better.
@@ -87,7 +87,7 @@ export default function IndexScreen() {
         </View>
       </Animated.View>
 
-      <Text style={styles.version}>ERGOSPACE MOBILE</Text>
+      <Text style={styles.version}>UNODESK MOBILE</Text>
     </View>
   );
 }

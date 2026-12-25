@@ -64,7 +64,7 @@ const faqSections = [
           'Open the Compare section in the app to review selected products and their available details.',
       },
       {
-        question: 'How can I contact ErgoSpace?',
+        question: 'How can I contact UnoDesk?',
         answer:
           'Visit our Contact Us page and submit an enquiry. Our team can assist with orders, products, returns and refunds.',
       },
@@ -83,7 +83,7 @@ export default function FAQScreen() {
           <Text style={styles.back}>← Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.eyebrow}>ERGOSPACE SUPPORT</Text>
+        <Text style={styles.eyebrow}>UNODESK SUPPORT</Text>
         <Text style={styles.title}>Help Centre</Text>
         <Text style={styles.subtitle}>
           Find answers to common questions about orders, products, returns and
@@ -125,7 +125,7 @@ export default function FAQScreen() {
         <View style={styles.contactCard}>
           <Text style={styles.contactTitle}>Still have questions?</Text>
           <Text style={styles.contactDescription}>
-            We&apos;re here to help with your ErgoSpace experience.
+            We&apos;re here to help with your UnoDesk experience.
           </Text>
 
           <TouchableOpacity
@@ -138,7 +138,7 @@ export default function FAQScreen() {
         </View>
 
         <Text style={styles.footer}>
-          © 2026 ErgoSpace. All rights reserved.
+          © 2026 UnoDesk. All rights reserved.
         </Text>
       </ScrollView>
     </SafeAreaView>

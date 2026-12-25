@@ -64,7 +64,7 @@ export default function AboutPage() {
       <header className="sticky top-0 z-50 border-b border-[#E7EDE9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 md:px-10">
           <Link href="/" className="text-xl font-bold tracking-tight sm:text-2xl">
-            ErgoSpace<span className="text-[#D99A55]">.</span>
+            UnoDesk<span className="text-[#D99A55]">.</span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -139,7 +139,7 @@ export default function AboutPage() {
       <section className="px-4 py-14 text-center sm:px-6 sm:py-20 md:px-10 md:py-24">
         <div className="mx-auto max-w-5xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#2E7770] sm:text-sm">
-            About ErgoSpace
+            About UnoDesk
           </p>
 
           <h1 className="mx-auto mt-5 text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl">
@@ -152,7 +152,7 @@ export default function AboutPage() {
 
           <p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-gray-600 sm:text-base sm:leading-8">
             We believe your workspace should support the way you work.
-            ErgoSpace brings thoughtful ergonomic products together to help
+            UnoDesk brings thoughtful ergonomic products together to help
             you create a comfortable and productive workspace.
           </p>
 
@@ -193,7 +193,7 @@ export default function AboutPage() {
             </h2>
             <p className="mt-5 text-sm leading-7 text-gray-600 sm:text-base sm:leading-8">
               Hours at a desk can make workspace comfort an important part
-              of everyday life. We created ErgoSpace to make ergonomic
+              of everyday life. We created UnoDesk to make ergonomic
               essentials easier to discover, understand and choose.
             </p>
           </div>
@@ -264,7 +264,7 @@ export default function AboutPage() {
               Our Values
             </p>
             <h2 className="mt-3 text-2xl font-bold sm:text-3xl md:text-4xl">
-              Why ErgoSpace?
+              Why UnoDesk?
             </h2>
           </div>
 
@@ -310,7 +310,7 @@ export default function AboutPage() {
       <footer className="border-t border-[#E7EDE9] bg-white px-4 py-8 sm:px-6 md:px-10">
         <div className="mx-auto max-w-7xl text-center">
           <Link href="/" className="text-xl font-bold sm:text-2xl">
-            ErgoSpace<span className="text-[#D99A55]">.</span>
+            UnoDesk<span className="text-[#D99A55]">.</span>
           </Link>
           <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-gray-500 sm:text-sm">
             Build a comfortable workspace. Make every workday better.
@@ -325,7 +325,7 @@ export default function AboutPage() {
           </div>
 
           <p className="mt-6 border-t border-[#E7EDE9] pt-5 text-xs text-gray-400">
-            © 2026 ErgoSpace. All rights reserved.
+            © 2026 UnoDesk. All rights reserved.
           </p>
         </div>
       </footer>

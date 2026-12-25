@@ -226,9 +226,7 @@ export default function Home() {
     const fetchAdminOffers = async () => {
       try {
         const response = await fetch(
-          process.env.NODE_ENV === "development"
-            ? "http://localhost:5001/api/offers"
-            : "https://ergospace-backend.onrender.com/api/offers"
+          "https://ergospace-backend.onrender.com/api/offers"
         );
         if (!response.ok) return;
 
@@ -359,14 +357,10 @@ const addToCart = (product: Product) => {
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-[#e7ede9] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 md:px-10">
-          <a href="/" aria-label="ErgoSpace Home" className="inline-flex shrink-0 items-center gap-2">
-            <img
-              src="/ergospace-logo.webp"
-              alt="ErgoSpace"
-              className="h-11 w-11 object-contain sm:h-12 sm:w-12"
-            />
-            <span className="hidden min-[400px]:block">
-              <span className="block text-lg font-bold leading-tight tracking-tight text-[#123C3A]">ErgoSpace</span>
+          <a href="/" aria-label="UnoDesk Home" className="inline-flex shrink-0 items-center gap-2">
+
+            <span className="block">
+              <span className="block text-lg font-bold leading-tight tracking-tight text-[#123C3A]">UnoDesk</span>
               <span className="block text-[9px] font-medium tracking-wide text-[#6B817B]">WORK BETTER. FEEL BETTER.</span>
             </span>
           </a>
@@ -409,7 +403,7 @@ const addToCart = (product: Product) => {
                       <div className="border-b border-[#E7EDE9] bg-[#F5FAF9] px-5 py-4">
                         <p className="text-xs font-medium text-[#71817B]">SIGNED IN AS</p>
                         <p className="mt-1 truncate text-base font-bold text-[#123C3A]">{customerName}</p>
-                        <p className="mt-1 text-xs text-[#71817B]">Welcome to ErgoSpace</p>
+                        <p className="mt-1 text-xs text-[#71817B]">Welcome to UnoDesk</p>
                       </div>
                       <div className="p-2">
                         {[
@@ -417,7 +411,7 @@ const addToCart = (product: Product) => {
                           ["package", "My Orders", "/my-orders"],
                           ["cart", "Shopping Cart", "/cart"],
                           ["headset", "Customer Support", "/contact"],
-                          ["info", "About ErgoSpace", "/about"],
+                          ["info", "About UnoDesk", "/about"],
                           ["help", "FAQs", "/faq"],
                         ].map(([icon, label, href]) => (
                           <a
@@ -466,7 +460,7 @@ const addToCart = (product: Product) => {
                         onClick={() => setAccountOpen(false)}
                         className="mt-2 block rounded-xl px-4 py-3 text-center text-sm text-[#173B3A] hover:bg-[#F5FAF9]"
                       >
-                        About ErgoSpace
+                        About UnoDesk
                       </a>
                     </div>
                   )}
@@ -565,38 +559,56 @@ const addToCart = (product: Product) => {
         </div>
       )}
 
-      {/* HERO - mobile app category slider */}
+      {/* HERO - Clean & Fresh */}
       <section className="px-4 pt-5 sm:px-6 sm:pt-8 md:px-10">
-        <div
-          className="relative mx-auto flex min-h-[315px] max-w-7xl flex-col justify-between overflow-hidden rounded-[22px] bg-[#123C3A] p-4 pb-5 shadow-sm sm:min-h-[350px] sm:p-7 md:min-h-[390px] md:p-9"
-          style={{
-            backgroundImage: `linear-gradient(rgba(18,60,58,0.68), rgba(18,60,58,0.68)), url("${HERO_SLIDES[heroIndex].image}")`,
-            backgroundPosition: "center",
-            backgroundSize: "cover",
-          }}
-        >
-          <div className="relative z-10 max-w-xl">
-            <p className="mb-4 text-[10px] font-extrabold tracking-[0.16em] text-[#F3BD7D]">
-              YOUR ERGONOMIC PARTNER
-            </p>
-            <h1 className="max-w-lg text-[27px] font-extrabold leading-[1.22] text-white sm:text-4xl md:text-5xl">
-              {HERO_SLIDES[heroIndex].headline}
-            </h1>
-            <p className="mt-3 max-w-lg text-[13px] leading-[21px] text-[#F0F6F2] sm:text-sm sm:leading-6">
-              {HERO_SLIDES[heroIndex].benefit}
-            </p>
-            <a
-              href={`/products?category=${encodeURIComponent(HERO_SLIDES[heroIndex].category)}`}
-              className="mt-5 inline-flex rounded-full bg-[#D99A55] px-5 py-3 text-xs font-extrabold text-[#123C3A] transition hover:bg-[#F3BD7D]"
-            >
-              {HERO_SLIDES[heroIndex].category} →
-            </a>
-            <p className="mt-3 text-[10px] text-[#E0ECE6]">
-              Tap to explore this category
-            </p>
+        <div className="mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-[#DCE9E4] bg-[#F7F4EE] shadow-sm">
+          <div className="grid lg:grid-cols-[0.9fr_1.3fr_0.65fr]">
+            <div className="flex flex-col items-start justify-center px-6 py-8 sm:px-10 lg:py-14">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#2E7770]">
+                Ergonomic Essentials
+              </p>
+              <h1 className="font-serif text-3xl font-bold leading-[1.08] tracking-tight text-[#123C3A] sm:text-4xl xl:text-[2.75rem]">
+                Upgrade Your Workspace
+              </h1>
+              <p className="mt-4 max-w-sm text-sm leading-6 text-[#465B56] sm:text-base">
+                Work smarter, stay comfortable, and achieve more.
+              </p>
+              <a
+                href={`/products?category=${encodeURIComponent(HERO_SLIDES[heroIndex].category)}`}
+                className="mt-6 inline-flex items-center rounded-full bg-[#123C3A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#2E7770]"
+              >
+                Explore Collection →
+              </a>
+            </div>
+
+            <div
+              className="min-h-[220px] bg-cover bg-center sm:min-h-[300px] lg:min-h-[390px]"
+              role="img"
+              aria-label={HERO_SLIDES[heroIndex].category + " workspace"}
+              style={{
+                backgroundImage: `url("${HERO_SLIDES[heroIndex].image}")`,
+              }}
+            />
+
+            <div className="flex flex-wrap justify-center gap-4 bg-[#E7F2EE] px-5 py-5 lg:flex-col lg:justify-center">
+              {[
+                { icon: "✓", title: "Quality Selection" },
+                { icon: "₹", title: "Free Shipping ₹2000+" },
+                { icon: "◎", title: "Customer Support" },
+              ].map((item) => (
+                <div key={item.title} className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#C4E2DB] text-lg font-bold text-[#123C3A]">
+                    {item.icon}
+                  </span>
+                  <span className="text-sm font-semibold text-[#123C3A]">
+                    {item.title}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="relative z-10 mt-5 flex items-center justify-center gap-2">
+          <div className="flex justify-center gap-2 bg-[#F7F4EE] py-3">
             {HERO_SLIDES.map((slide, index) => (
               <button
                 key={slide.category}
@@ -606,8 +618,8 @@ const addToCart = (product: Product) => {
                 onClick={() => setHeroIndex(index)}
                 className={`h-2 rounded-full transition-all ${
                   heroIndex === index
-                    ? "w-5 bg-[#D99A55]"
-                    : "w-2 bg-white/60 hover:bg-white"
+                    ? "w-5 bg-[#123C3A]"
+                    : "w-2 bg-[#A7C7BF]"
                 }`}
               />
             ))}
@@ -915,11 +927,11 @@ const addToCart = (product: Product) => {
         </div>
       </section>
 
-      {/* WHY ERGOSPACE */}
+      {/* WHY UNODESK */}
       <section className="bg-gradient-to-r from-[#123C3A] to-[#205B55] px-4 py-10 text-white sm:px-6 sm:py-14 md:px-10">
         <div className="mx-auto flex max-w-7xl flex-col gap-8 lg:flex-row lg:items-center lg:gap-10">
           <div className="shrink-0 text-center lg:w-56 lg:text-left">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#F3BD7D]">Why ErgoSpace</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#F3BD7D]">Why UnoDesk</p>
             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Why Choose Us?</h2>
             <p className="mt-2 text-xs leading-5 text-teal-100">Better essentials for your everyday workspace.</p>
           </div>
@@ -965,7 +977,7 @@ const addToCart = (product: Product) => {
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-2 md:grid-cols-4">
             <div className="col-span-2 md:col-span-1">
               <h2 className="text-xl font-bold sm:text-2xl">
-                ErgoSpace<span className="text-[#e9a15b]">.</span>
+                UnoDesk<span className="text-[#e9a15b]">.</span>
               </h2>
               <p className="mt-3 max-w-xs text-xs leading-6 text-teal-100 sm:text-sm">
                 Build a comfortable workspace. Make every workday better.
@@ -996,7 +1008,7 @@ const addToCart = (product: Product) => {
             <div>
               <h3 className="text-sm font-semibold sm:text-base">Discover</h3>
               <div className="mt-3 flex flex-col gap-2 text-xs text-teal-100 sm:text-sm">
-                <a href="/about" className="hover:text-white">About ErgoSpace</a>
+                <a href="/about" className="hover:text-white">About UnoDesk</a>
                 <a href="/compare" className="hover:text-white">Product Comparison</a>
                 <a href="/contact" className="hover:text-white">Contact Us</a>
 <a href="/faq" className="hover:text-white">FAQs</a>
@@ -1005,7 +1017,7 @@ const addToCart = (product: Product) => {
           </div>
 
           <div className="mt-8 border-t border-teal-800 pt-6 text-center text-xs text-teal-200 sm:mt-10">
-            © 2026 ErgoSpace. All rights reserved.
+            © 2026 UnoDesk. All rights reserved.
           </div>
         </div>
       </footer>

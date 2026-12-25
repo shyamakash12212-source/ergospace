@@ -73,7 +73,7 @@ export default function SavedPaymentsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <Text style={styles.brand}>ErgoSpace</Text>
+      <Text style={styles.brand}>UnoDesk</Text>
       <Text style={styles.title}>Saved Payments</Text>
       <Text style={styles.subtitle}>
         Select your preferred payment method for future reference.

@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ErgoSpace | Ergonomic Workspace Essentials",
+  title: "UnoDesk | Ergonomic Workspace Essentials",
   description:
     "Discover ergonomic workspace accessories designed for comfort, productivity, and better everyday work.",
 };

@@ -56,7 +56,7 @@ export default function AccountScreen() {
       style={styles.screen}
       contentContainerStyle={styles.container}
     >
-      <Text style={styles.brand}>ErgoSpace</Text>
+      <Text style={styles.brand}>UnoDesk</Text>
       <Text style={styles.title}>My Profile</Text>
 
       {customer ? (
@@ -92,7 +92,7 @@ export default function AccountScreen() {
         </>
       ) : (
         <View style={styles.guestCard}>
-          <Text style={styles.sectionHeading}>Welcome to ErgoSpace</Text>
+          <Text style={styles.sectionHeading}>Welcome to UnoDesk</Text>
           <Text style={styles.guestDescription}>
             Login to manage your account and view your orders.
           </Text>
@@ -156,7 +156,7 @@ export default function AccountScreen() {
       >
         <Text style={styles.linkTitle}>Contact Support</Text>
         <Text style={styles.linkDescription}>
-          Send an enquiry to the ErgoSpace team.
+          Send an enquiry to the UnoDesk team.
         </Text>
       </TouchableOpacity>
 
@@ -164,14 +164,14 @@ export default function AccountScreen() {
         style={styles.linkCard}
         onPress={() => router.push('/about')}
       >
-        <Text style={styles.linkTitle}>About ErgoSpace</Text>
+        <Text style={styles.linkTitle}>About UnoDesk</Text>
         <Text style={styles.linkDescription}>
           Learn about our story, mission and values.
         </Text>
       </TouchableOpacity>
 
       <Text style={styles.footer}>
-        © 2026 ErgoSpace. All rights reserved.
+        © 2026 UnoDesk. All rights reserved.
       </Text>
     </ScrollView>
   );

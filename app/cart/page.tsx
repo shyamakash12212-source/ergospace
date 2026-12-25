@@ -70,7 +70,7 @@ export default function CartPage() {
       <header className="sticky top-0 z-50 bg-white border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <Link href="/" className="text-xl sm:text-2xl font-bold text-[#174c49] shrink-0">
-            ErgoSpace
+            UnoDesk
           </Link>
 
           <nav className="hidden md:flex gap-6 text-sm font-medium">
@@ -245,7 +245,7 @@ export default function CartPage() {
       </section>
 
       <footer className="bg-[#173b3a] text-white text-center py-7 px-4 mt-8">
-        <p className="text-sm">© 2026 ErgoSpace. Designed for better workspaces.</p>
+        <p className="text-sm">© 2026 UnoDesk. Designed for better workspaces.</p>
       </footer>
     </main>
   );

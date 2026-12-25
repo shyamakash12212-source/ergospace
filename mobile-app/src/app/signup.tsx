@@ -60,7 +60,7 @@ export default function SignupScreen() {
 
       Alert.alert(
         'Account Created',
-        `Welcome to ErgoSpace, ${result.customer.name}!`,
+        `Welcome to UnoDesk, ${result.customer.name}!`,
         [
           {
             text: 'Continue',
@@ -92,11 +92,11 @@ export default function SignupScreen() {
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.logo}>ErgoSpace</Text>
+      <Text style={styles.logo}>UnoDesk</Text>
 
       <Text style={styles.title}>Create Account</Text>
       <Text style={styles.subtitle}>
-        Join ErgoSpace for a better workspace
+        Join UnoDesk for a better workspace
       </Text>
 
       <Text style={styles.label}>Full Name</Text>

@@ -69,7 +69,7 @@ export default function ContactScreen() {
           <Text style={styles.backText}>‹  Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.brand}>ErgoSpace</Text>
+        <Text style={styles.brand}>UnoDesk</Text>
         <Text style={styles.title}>Contact Us</Text>
         <Text style={styles.subtitle}>
           We&apos;re here to help with your orders, products and returns.
@@ -148,7 +148,7 @@ export default function ContactScreen() {
         </TouchableOpacity>
 
         <Text style={styles.footer}>
-          © 2026 ErgoSpace. All rights reserved.
+          © 2026 UnoDesk. All rights reserved.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>

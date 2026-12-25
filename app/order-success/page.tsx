@@ -95,7 +95,7 @@ export default function OrderSuccessPage() {
           </h1>
 
           <p className="text-gray-600 text-lg mb-3">
-            Thank you for shopping with ErgoSpace.
+            Thank you for shopping with UnoDesk.
           </p>
 
           <p className="text-gray-500 mb-8">
@@ -219,7 +219,7 @@ export default function OrderSuccessPage() {
         </div>
 
         <p className="text-center text-gray-400 text-sm mt-6">
-          ErgoSpace — Work Better. Feel Better.
+          UnoDesk — Work Better. Feel Better.
         </p>
 
       </div>

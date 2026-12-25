@@ -114,7 +114,7 @@ export default function SignupPage() {
             </h1>
 
             <p className="mt-2 text-sm leading-relaxed text-[#72817B]">
-              Join ErgoSpace and create a better workspace.
+              Join UnoDesk and create a better workspace.
             </p>
           </div>
 

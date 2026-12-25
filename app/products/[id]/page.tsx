@@ -487,13 +487,9 @@ function ProductDetailsContent() {
     <main className="min-h-screen bg-[#f8f9f7] text-[#173b3a]">
       <header className="sticky top-0 z-50 border-b border-[#E7EDE9] bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2" aria-label="ErgoSpace Home">
-            <img
-              src="/ergospace-logo.webp"
-              alt="ErgoSpace"
-              className="h-12 w-12 object-contain"
-            />
-            <span className="text-xl font-bold text-[#123C3A]">ErgoSpace</span>
+          <Link href="/" className="flex items-center gap-2" aria-label="UnoDesk Home">
+
+            <span className="text-xl font-bold text-[#123C3A]">UnoDesk</span>
           </Link>
 
           <nav className="flex flex-wrap items-center gap-4 text-sm font-medium sm:gap-6">
@@ -1040,7 +1036,7 @@ function ProductDetailsContent() {
       )}
 
       <footer className="bg-[#173b3a] py-8 text-center text-white">
-        <p>© 2026 ErgoSpace. Designed for better workspaces.</p>
+        <p>© 2026 UnoDesk. Designed for better workspaces.</p>
       </footer>
     </main>
   );

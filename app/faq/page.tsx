@@ -43,14 +43,14 @@ const faqs = [
     questions: [
       {
         q: "Are your products designed for ergonomic comfort?",
-        a: "ErgoSpace offers workspace accessories intended to support a more comfortable and organized working environment. Individual comfort and results may vary.",
+        a: "UnoDesk offers workspace accessories intended to support a more comfortable and organized working environment. Individual comfort and results may vary.",
       },
       {
         q: "How do I compare products?",
         a: "Visit the Compare page to review available product information and make an informed choice.",
       },
       {
-        q: "How can I contact ErgoSpace?",
+        q: "How can I contact UnoDesk?",
         a: "Visit our Contact Us page for support with orders, products, returns, or other questions.",
       },
     ],
@@ -65,7 +65,7 @@ export default function FAQPage() {
       <header className="border-b border-[#E7EDE9] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
           <Link href="/" className="text-2xl font-bold">
-            ErgoSpace<span className="text-[#D99A55]">.</span>
+            UnoDesk<span className="text-[#D99A55]">.</span>
           </Link>
           <Link href="/" className="text-sm font-semibold transition hover:text-[#D99A55]">
             ← Back to Home
@@ -83,7 +83,7 @@ export default function FAQPage() {
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-gray-600 sm:text-base">
             Find answers to common questions about orders, products, returns,
-            refunds, and your ErgoSpace shopping experience.
+            refunds, and your UnoDesk shopping experience.
           </p>
         </div>
 
@@ -131,7 +131,7 @@ export default function FAQPage() {
         <div className="mt-14 rounded-2xl bg-[#123C3A] px-6 py-9 text-center text-white sm:px-10">
           <h2 className="text-2xl font-bold">Still have questions?</h2>
           <p className="mt-3 text-sm leading-6 text-teal-100">
-            Our Contact Us page will help you reach the ErgoSpace support team.
+            Our Contact Us page will help you reach the UnoDesk support team.
           </p>
           <Link
             href="/contact"
@@ -143,7 +143,7 @@ export default function FAQPage() {
       </section>
 
       <footer className="bg-[#123C3A] px-5 py-6 text-center text-xs text-teal-100">
-        © 2026 ErgoSpace. All rights reserved.
+        © 2026 UnoDesk. All rights reserved.
       </footer>
     </main>
   );
