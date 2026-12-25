@@ -538,7 +538,7 @@ export default function AdminContacts() {
         </section>
 
         <footer className="mt-6 text-center text-xs text-gray-400">
-          ErgoSpace Admin · Work Better. Live Smarter.
+          UnoDesk Admin · Work Better. Live Smarter.
         </footer>
       </div>
     </main>

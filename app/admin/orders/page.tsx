@@ -448,7 +448,7 @@ export default function AdminOrders() {
           )}
         </section>
 
-        <footer className="mt-6 text-center text-xs text-gray-400">ErgoSpace Admin · Work Better. Live Smarter.</footer>
+        <footer className="mt-6 text-center text-xs text-gray-400">UnoDesk Admin · Work Better. Live Smarter.</footer>
       </div>
     </main>
   );

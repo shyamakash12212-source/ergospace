@@ -358,7 +358,7 @@ export default function AdminDashboard() {
         <header className="mb-8 flex flex-col gap-4 rounded-2xl bg-[#123C3A] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A9D3CA]">
-              ErgoSpace · Administration
+              UnoDesk · Administration
             </p>
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
               Product Dashboard
@@ -872,7 +872,7 @@ export default function AdminDashboard() {
         </section>
 
         <footer className="py-6 text-center text-xs text-gray-400">
-          ErgoSpace Admin · Work Better. Live Smarter.
+          UnoDesk Admin · Work Better. Live Smarter.
         </footer>
       </div>
     </main>

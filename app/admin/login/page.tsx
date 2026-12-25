@@ -88,7 +88,7 @@ const destination = allowedDestinations.includes(requestedNext || "")
             href="/"
             className="inline-block text-3xl font-extrabold tracking-tight text-[#123C3A] sm:text-4xl"
           >
-            ErgoSpace
+            UnoDesk
           </a>
 
           <div className="mx-auto mt-3 h-1 w-20 rounded-full bg-[#2E7770]" />
@@ -98,7 +98,7 @@ const destination = allowedDestinations.includes(requestedNext || "")
           </h1>
 
           <p className="mt-2 text-sm text-[#72817B]">
-            Sign in to manage your ErgoSpace store
+            Sign in to manage your UnoDesk store
           </p>
         </div>
 
@@ -174,7 +174,7 @@ const destination = allowedDestinations.includes(requestedNext || "")
         </form>
 
         <div className="mt-7 border-t border-[#E7EDE9] pt-5 text-center">
-          <p className="text-sm text-[#72817B]">ErgoSpace Admin Portal</p>
+          <p className="text-sm text-[#72817B]">UnoDesk Admin Portal</p>
           <p className="mt-2 text-xs text-gray-400">
             Work Better. Live Smarter.
           </p>

@@ -338,7 +338,7 @@ export default function AdminOffersPage() {
         <header className="mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#123C3A] p-6 text-white">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A9D3CA]">
-              ErgoSpace · Administration
+              UnoDesk · Administration
             </p>
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Offers Management</h1>
             <p className="mt-1 text-sm text-white/70">
